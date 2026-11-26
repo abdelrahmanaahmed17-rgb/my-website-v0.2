@@ -1,0 +1,135 @@
+body{
+  margin: 0px;
+  font-family: 'Roboto', sans-serif;
+  
+}
+.header{
+  background-color: black;
+  padding: 5px ;
+  margin: 0px;
+  display: flex;
+  justify-content:  space-between;
+  align-items: center;
+}
+.logo{
+  width: 150px;
+}
+.header-linkes a {
+  color: white;
+  border: 0px;
+  padding: 5px 10px;
+  margin: 5px;
+  text-decoration: none;
+}
+.header-linkes a:hover {
+  background-color: rgba(255, 255, 255, 0.156);
+  border-radius: 15px;
+  border: 0px;
+  margin: 5px;
+  padding: 5px 10px;
+}
+.header-linkes button {
+  color: white;
+  margin: 15px;
+  padding: 5px 15px;
+  border-radius: 15px;
+  border: 0px;
+  background-color: orange;
+  font-size: 15px;
+  
+}
+.header-linkes button:hover {
+  margin: 15px;
+  padding: 5px 15px;
+  border-radius: 15px;
+  border: 0px;
+  background-color: rgba(255, 166, 0, 0.862);
+}
+.landing-page{
+  background-color: black;
+  padding: 50px ;
+  margin: 0px;
+  display: flex;
+  justify-content:  space-between;
+  align-items: center;
+  color: white;
+  border-radius: 0px 0px 50px 50px;
+}
+.landing-page-search input {
+  border-radius: 20px;
+  border: none;
+  outline: none;
+  height: 30px;
+  padding: 0px 10px;
+}
+.landing-page-search button {
+  border-radius: 20px;
+  border: none;
+  outline: none;
+  height: 30px;
+  padding: 0px 10px;
+  background-color: orange;
+  color: white;
+  position: absolute;
+  left: 200px;
+}
+.image{
+  width: 350px;
+  border-radius: 20px;
+  margin: 20px;
+}
+.Trending-box{
+  padding: 25px 50px;
+  color: chocolate;
+}
+.trending-header{
+  color: black;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.btn{
+  color: white;
+  background-color: orange;
+  border-radius: 20px;
+  border: 0px;
+  margin: 5px;
+  padding: 10px 20px;
+}
+.games-card{
+  
+  display: flex;
+  justify-content: flex-start;
+  gap: 50px;
+  align-items: center;
+  border-radius: 15px;
+  border: 0px;
+  padding: 5px 10px;
+  margin: 5px;
+}
+.card-info{
+  border-radius: 0px 0px 15px 15px;
+  border: 0px;
+  padding: 5px 10px;
+  margin: 0px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.card-name{
+  color: black;
+  margin: 0px 10px 0px 10px;
+
+}
+.card{
+  background-color: rgba(140, 137, 137, 0.436);
+  border-radius: 15px;
+  border: 0px;
+  margin: 0px;
+  justify-content: space-between;
+  align-items: center;
+}
+.g1{
+  border-radius: 15px;
+  width: 200px;
+}

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find the Rabbit in the Field — ابحث عن الأرنب في الحقل</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --meadow-sky-top: #38bdf8;
+      --meadow-sky-bottom: #bae6fd;
+      --meadow-grass: #15803d;
+      --sun-glow: #fde047;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #0c4a6e 0%, #14532d 55%, #052e16 100%);
+      color: #f8fafc;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      overflow-x: hidden;
+    }
+
+    html[dir="rtl"] body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', 'Cairo', sans-serif;
+    }
+
+    /* Animated Rabbit Hop & Ear Twitch */
+    @keyframes rabbitHop {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      35% { transform: translateY(-18px) scale(1.06, 0.96); }
+      70% { transform: translateY(-4px) scale(0.98, 1.03); }
+    }
+
+    @keyframes earTwitchLeft {
+      0%, 78%, 100% { transform: rotate(0deg); }
+      84% { transform: rotate(-14deg); }
+      92% { transform: rotate(4deg); }
+    }
+
+    @keyframes earTwitchRight {
+      0%, 82%, 100% { transform: rotate(0deg); }
+      88% { transform: rotate(14deg); }
+      95% { transform: rotate(-4deg); }
+    }
+
+    @keyframes bushRustle {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(-3px) rotate(-2deg); }
+      75% { transform: translateX(3px) rotate(2deg); }
+    }
+
+    .rabbit-hop {
+      animation: rabbitHop 0.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+
+    .ear-left {
+      animation: earTwitchLeft 2.4s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+
+    .ear-right {
+      animation: earTwitchRight 2.4s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+
+    .bush-rustle {
+      animation: bushRustle 0.45s ease-in-out 2;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+
+    .field-tile {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .field-tile:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 14px 24px -8px rgba(250, 204, 21, 0.45);
+    }
+
+    .field-tile:active:not(:disabled) {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    @keyframes floatCloud {
+      0% { transform: translateX(-20px); }
+      50% { transform: translateX(22px); }
+      100% { transform: translateX(-20px); }
+    }
+
+    .cloud-drift {
+      animation: floatCloud 14s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- TOP NAVIGATION & HUD BAR -->
+  <header class="sticky top-0 z-30 border-b border-emerald-300/20 bg-slate-950/75 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300/25 to-emerald-500/25 border border-amber-300/45 flex items-center justify-center text-xl shadow-lg">
+          🐇
+        </div>
+        <div>
+          <h1 id="gameTitle" class="font-display text-base sm:text-xl font-bold text-amber-200 leading-tight">
+            Find the Rabbit in the Field
+          </h1>
+          <p id="gameSubtitle" class="text-[11px] sm:text-xs text-emerald-200/80">
+            Interactive Sunlit Meadow Search (3×3)
+          </p>
+        </div>
+      </div>
+
+      <!-- HUD Counters & Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Score -->
+        <div class="px-3 py-1.5 rounded-xl bg-emerald-950/85 border border-emerald-400/35 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+          <span id="scoreLabel" class="text-emerald-300">Score:</span>
+          <span id="scoreValue" class="font-display text-base sm:text-lg text-white">0</span>
+        </div>
+
+        <!-- Streak -->
+        <div class="px-3 py-1.5 rounded-xl bg-amber-950/75 border border-amber-400/35 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+          <span id="streakLabel" class="text-amber-300">Streak:</span>
+          <span id="streakValue" class="font-display text-base sm:text-lg text-amber-200">0</span>
+          <span>🔥</span>
+        </div>
+
+        <!-- Attempts -->
+        <div class="px-3 py-1.5 rounded-xl bg-sky-950/75 border border-sky-400/35 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+          <span id="attemptsLabel" class="text-sky-300">Attempts:</span>
+          <span id="attemptsValue" class="font-display text-base sm:text-lg text-sky-100">0</span>
+        </div>
+
+        <!-- Language Toggle -->
+        <button id="langBtn" type="button" onclick="toggleLanguage()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition cursor-pointer">
+          العربية
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="soundBtn" type="button" onclick="toggleSound()" class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-200 transition cursor-pointer" aria-label="Toggle Sound">
+          <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN GAME STAGE -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-5">
+
+    <!-- SUNLIT MEADOW SCENE + 3x3 INTERACTIVE GRID -->
+    <section class="relative rounded-3xl bg-gradient-to-b from-sky-400 via-emerald-700 to-emerald-950 border-2 border-emerald-300/30 shadow-2xl overflow-hidden">
+
+      <!-- Background Sunlit Meadow SVG Scenery (Sky, Sun, Clouds, Rolling Hills, Trees, Bushes, Wildflowers) -->
+      <div class="relative w-full">
+        <svg viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid slice" class="w-full h-[430px] sm:h-[490px] md:h-[520px] block select-none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="meadowSkyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0284c7"/>
+              <stop offset="55%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#bae6fd"/>
+            </linearGradient>
+            <radialGradient id="sunRadial" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef9c3"/>
+              <stop offset="35%" stop-color="#fde047" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="farHillGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22c55e"/>
+              <stop offset="100%" stop-color="#15803d"/>
+            </linearGradient>
+            <linearGradient id="nearMeadowGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#16a34a"/>
+              <stop offset="45%" stop-color="#15803d"/>
+              <stop offset="100%" stop-color="#052e16"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Sky -->
+          <rect width="1000" height="540" fill="url(#meadowSkyGrad)"/>
+
+          <!-- Sun & Warm Rays -->
+          <circle cx="860" cy="82" r="130" fill="url(#sunRadial)"/>
+          <circle cx="860" cy="82" r="38" fill="#fef08a"/>
+
+          <!-- Drifting Fluffy Clouds -->
+          <g class="cloud-drift" fill="#ffffff" opacity="0.88">
+            <ellipse cx="170" cy="76" rx="52" ry="18"/>
+            <circle cx="150" cy="66" r="20"/>
+            <circle cx="182" cy="64" r="23"/>
+            <circle cx="206" cy="72" r="16"/>
+          </g>
+          <g class="cloud-drift" style="animation-delay: -5s;" fill="#ffffff" opacity="0.75">
+            <ellipse cx="520" cy="62" rx="44" ry="15"/>
+            <circle cx="502" cy="54" r="17"/>
+            <circle cx="528" cy="52" r="19"/>
+          </g>
+
+          <!-- Rolling Distant Green Hills -->
+          <path d="M0 175 Q240 115 510 165 T1000 145 L1000 540 L0 540 Z" fill="url(#farHillGrad)"/>
+
+          <!-- Background Meadow Trees -->
+          <g transform="translate(95, 118)">
+            <rect x="-6" y="34" width="12" height="32" rx="3" fill="#78350f"/>
+            <circle cx="0" cy="22" r="28" fill="#166534"/>
+            <circle cx="-18" cy="30" r="20" fill="#15803d"/>
+            <circle cx="18" cy="30" r="20" fill="#15803d"/>
+          </g>
+          <g transform="translate(905, 112)">
+            <rect x="-6" y="34" width="12" height="34" rx="3" fill="#78350f"/>
+            <circle cx="0" cy="20" r="30" fill="#166534"/>
+            <circle cx="-20" cy="28" r="21" fill="#15803d"/>
+            <circle cx="20" cy="28" r="21" fill="#15803d"/>
+          </g>
+
+          <!-- Main Foreground Field -->
+          <path d="M0 190 Q500 162 1000 190 L1000 540 L0 540 Z" fill="url(#nearMeadowGrad)"/>
+
+          <!-- Decorative Bushes & Wildflowers Around Field Border -->
+          <g fill="#14532d">
+            <circle cx="48" cy="225" r="24"/>
+            <circle cx="72" cy="232" r="20"/>
+            <circle cx="945" cy="222" r="25"/>
+            <circle cx="920" cy="230" r="20"/>
+            <circle cx="55" cy="485" r="28"/>
+            <circle cx="85" cy="495" r="22"/>
+            <circle cx="945" cy="485" r="28"/>
+            <circle cx="915" cy="495" r="22"/>
+          </g>
+
+          <!-- Wildflowers -->
+          <g>
+            <circle cx="120" cy="470" r="4" fill="#fde047"/>
+            <circle cx="135" cy="492" r="4" fill="#f472b6"/>
+            <circle cx="230" cy="505" r="4" fill="#ffffff"/>
+            <circle cx="760" cy="498" r="4" fill="#fde047"/>
+            <circle cx="845" cy="472" r="4" fill="#fb7185"/>
+          </g>
+        </svg>
+
+        <!-- OVERLAID INTERACTIVE 3x3 FIELD & CONTROLS -->
+        <div class="absolute inset-0 flex flex-col justify-between p-3 sm:p-5 md:p-6">
+
+          <!-- Top Status & Coordinate Input Bar -->
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 bg-slate-950/65 backdrop-blur-md border border-emerald-200/25 rounded-2xl px-3.5 py-2.5 shadow-xl">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🌿</span>
+              <div>
+                <p id="statusHeadline" class="text-xs sm:text-sm md:text-base font-extrabold text-amber-200">
+                  Where is the rabbit hiding? Choose a patch (11–33) or click a tile!
+                </p>
+                <p id="statusSubline" class="text-[11px] text-emerald-100/80">
+                  Rows 1–3, Columns 1–3 • Direct click or type coordinates like 11, 22, 33 (or 01–33)
+                </p>
+              </div>
+            </div>
+
+            <!-- Coordinate Input Form (Supports 11..33 and 01..33) -->
+            <form id="coordForm" onsubmit="handleCoordinateSubmit(event)" class="flex items-center gap-2 shrink-0">
+              <label id="coordLabel" for="coordInput" class="text-xs font-bold text-emerald-200 hidden sm:inline">
+                Code:
+              </label>
+              <input
+                id="coordInput"
+                type="text"
+                maxlength="2"
+                inputmode="numeric"
+                placeholder="22"
+                aria-label="Enter coordinates such as 11 to 33 or 01 to 33"
+                class="w-20 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-amber-300/45 focus:border-amber-300 focus:outline-none text-center font-display font-bold text-sm sm:text-base text-amber-200 placeholder:text-slate-500"
+              />
+              <button id="searchBtn" type="submit" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition cursor-pointer">
+                Search
+              </button>
+              <button id="replayBtn" type="button" onclick="startNewRound()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition cursor-pointer">
+                Replay
+              </button>
+            </form>
+          </div>
+
+          <!-- 3x3 INTERACTIVE MEADOW TILES GRID (Rows 1..3, Cols 1..3 => Codes 11..33) -->
+          <div id="grid3x3" class="my-auto py-2 grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl w-full mx-auto">
+            <!-- Populated dynamically via JS -->
+          </div>
+
+          <!-- Bottom Legend / Quick Help Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 backdrop-blur-sm border border-emerald-200/15 rounded-xl px-3.5 py-2 text-[11px] sm:text-xs text-emerald-100/85">
+            <span id="legendCodes">Grid Codes: Row 1 (11–13) • Row 2 (21–23) • Row 3 (31–33)</span>
+            <span id="legendKeys" class="text-amber-200 font-semibold">Shortcuts: Keys 1–9 or click any grass patch</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. WEB AUDIO API SOUND EFFECTS (Grass Rustle, Hop Chime, Miss Thud, Win)
+       ========================================================================= */
+    class MeadowSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playGrassRustle() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const duration = 0.22;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.6));
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1900, this.ctx.currentTime);
+        filter.Q.setValueAtTime(2.2, this.ctx.currentTime);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      playFoundRabbit() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        // Playful hopping arpeggio + celebratory chime
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const t = this.ctx.currentTime + idx * 0.085;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t + 0.14);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+
+      playMissSound() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, t);
+        osc.frequency.exponentialRampToValueAtTime(115, t + 0.22);
+
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      }
+    }
+
+    const sound = new MeadowSoundEngine();
+
+    /* =========================================================================
+       2. ILLUSTRATED 2D SVG GRAPHICS (Grass Patch, Empty Grass, Hopping Rabbit)
+       ========================================================================= */
+    function getGrassTileSVG(isChecked, isEmpty) {
+      return `
+      <svg viewBox="0 0 180 96" class="w-16 h-10 sm:w-24 sm:h-12 pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="90" cy="78" rx="68" ry="12" fill="#052e16" opacity="0.55"/>
+        <!-- Lush Grass Tufts -->
+        <path d="M35 76 L26 42 L45 72 L48 34 L58 72 L72 44 L76 76 Z" fill="${isEmpty ? '#4d7c0f' : '#22c55e'}"/>
+        <path d="M75 76 L68 38 L85 70 L92 28 L100 70 L114 40 L118 76 Z" fill="${isEmpty ? '#65a30d' : '#4ade80'}"/>
+        <path d="M112 76 L108 44 L124 72 L134 36 L142 76 Z" fill="${isEmpty ? '#4d7c0f' : '#16a34a'}"/>
+        <!-- Tiny Wildflower Accent -->
+        <circle cx="52" cy="64" r="3.5" fill="#fde047"/>
+        <circle cx="126" cy="62" r="3.5" fill="#fbcfe8"/>
+      </svg>`;
+    }
+
+    function getHoppingRabbitSVG() {
+      return `
+      <svg viewBox="0 0 180 120" class="w-20 h-14 sm:w-28 sm:h-20 rabbit-hop pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="rabbitFur" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="75%" stop-color="#f1f5f9"/>
+            <stop offset="100%" stop-color="#cbd5e1"/>
+          </linearGradient>
+          <linearGradient id="innerEar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="100%" stop-color="#fb7185"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Ground Shadow -->
+        <ellipse cx="92" cy="110" rx="46" ry="8" fill="#052e16" opacity="0.55"/>
+
+        <!-- Fluffy Cotton Tail -->
+        <circle cx="48" cy="84" r="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+
+        <!-- Back Hopping Leg -->
+        <ellipse cx="64" cy="96" rx="16" ry="10" transform="rotate(-18 64 96)" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+
+        <!-- Rabbit Body -->
+        <ellipse cx="88" cy="82" rx="34" ry="24" fill="url(#rabbitFur)" stroke="#cbd5e1" stroke-width="2"/>
+
+        <!-- Front Paw -->
+        <ellipse cx="114" cy="96" rx="10" ry="7" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+
+        <!-- Left & Right Ears -->
+        <g class="ear-left">
+          <ellipse cx="104" cy="30" rx="8" ry="25" transform="rotate(-12 104 30)" fill="url(#rabbitFur)" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="104" cy="32" rx="4" ry="17" transform="rotate(-12 104 32)" fill="url(#innerEar)"/>
+        </g>
+        <g class="ear-right">
+          <ellipse cx="122" cy="32" rx="8" ry="25" transform="rotate(12 122 32)" fill="url(#rabbitFur)" stroke="#cbd5e1" stroke-width="2"/>
+          <ellipse cx="122" cy="34" rx="4" ry="17" transform="rotate(12 122 34)" fill="url(#innerEar)"/>
+        </g>
+
+        <!-- Rabbit Head -->
+        <circle cx="116" cy="64" r="21" fill="url(#rabbitFur)" stroke="#cbd5e1" stroke-width="2"/>
+
+        <!-- Happy Eye, Rosy Cheek, Nose & Whiskers -->
+        <circle cx="124" cy="60" r="3.4" fill="#0f172a"/>
+        <circle cx="125.2" cy="58.8" r="1.2" fill="#ffffff"/>
+        <ellipse cx="116" cy="68" rx="4.5" ry="2.8" fill="#fda4af" opacity="0.75"/>
+        <circle cx="135" cy="65" r="2.8" fill="#fb7185"/>
+        <line x1="138" y1="64" x2="152" y2="60" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="138" y1="68" x2="152" y2="70" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    /* =========================================================================
+       3. BILINGUAL LOCALIZATION (English Default + Full Arabic RTL Toggle)
+       ========================================================================= */
+    const TRANSLATIONS = {
+      en: {
+        lang: 'en',
+        dir: 'ltr',
+        title: 'Find the Rabbit in the Field',
+        subtitle: 'Interactive Sunlit Meadow Search (3×3)',
+        score: 'Score:',
+        streak: 'Streak:',
+        attempts: 'Attempts:',
+        langBtn: 'العربية',
+        statusReady: 'Where is the rabbit hiding? Choose a patch (11–33) or click a tile!',
+        statusSubline: 'Rows 1–3, Columns 1–3 • Click a patch or type codes like 11..33 (or 01..33)',
+        coordLabel: 'Code:',
+        coordPlaceholder: '22',
+        searchBtn: 'Search',
+        replayBtn: 'Replay',
+        legendCodes: 'Grid Codes: Row 1 (11–13) • Row 2 (21–23) • Row 3 (31–33)',
+        legendKeys: 'Shortcuts: Keys 1–9 or click any grass patch',
+        foundMsg: (code) => `You Win! 🥳 Found the rabbit at ${code}!`,
+        foundSub: 'Tap Replay or press Enter/Space to hide the rabbit again.',
+        missMsg: (code, rabbitCode) => `Oops! You lose! 😑 Nothing at ${code}. Rabbit was at ${rabbitCode}!`,
+        missSub: 'Try another patch or press Replay for a fresh round!',
+        invalidInput: 'Enter a valid code from 11 to 33 (or 01 to 33), e.g., 11, 22, 33.',
+        rowCol: (r, c) => `R${r}·C${c}`
+      },
+      ar: {
+        lang: 'ar',
+        dir: 'rtl',
+        title: 'ابحث عن الأرنب في الحقل',
+        subtitle: 'مغامرة بحث تفاعلية في المرج المشمس (٣×٣)',
+        score: 'النقاط:',
+        streak: 'السلسلة:',
+        attempts: 'المحاولات:',
+        langBtn: 'English',
+        statusReady: 'أين يختبئ الأرنب؟ اختر رقعة (١١–٣٣) أو اضغط على أي مربع!',
+        statusSubline: 'الصفوف ١–٣، الأعمدة ١–٣ • انقر على العشب أو اكتب رمزاً مثل ١١..٣٣ (أو ٠١..٣٣)',
+        coordLabel: 'الرمز:',
+        coordPlaceholder: '22',
+        searchBtn: 'بحث',
+        replayBtn: 'إعادة اللعب',
+        legendCodes: 'رموز الحقل: الصف ١ (١١–١٣) • الصف ٢ (٢١–٢٣) • الصف ٣ (٣١–٣٣)',
+        legendKeys: 'اختصارات: الأرقام ١–٩ أو النقر مباشرة على أي رقعة عشبية',
+        foundMsg: (code) => `لقد فزت! 🥳 وجدت الأرنب عند ${code}!`,
+        foundSub: 'اضغط على إعادة اللعب أو Enter لإخفاء الأرنب في مكان جديد.',
+        missMsg: (code, rabbitCode) => `للأسف! لقد خسرت 😑 لا يوجد شيء عند ${code}. الأرنب كان عند ${rabbitCode}!`,
+        missSub: 'حاول مرة أخرى أو اضغط على إعادة اللعب لجولة جديدة!',
+        invalidInput: 'أدخل رمزاً صحيحاً من 11 إلى 33 (أو 01 إلى 33)، مثل: 11، 22، 33.',
+        rowCol: (r, c) => `ص${r}·ع${c}`
+      }
+    };
+
+    /* =========================================================================
+       4. GAME STATE & 3x3 GRID LOGIC (Rows 1-3, Cols 1-3 => Codes 11..33)
+       ========================================================================= */
+    const state = {
+      lang: 'en',
+      rabbitRow: 2, // 1..3
+      rabbitCol: 2, // 1..3
+      roundFinished: false,
+      selectedRow: null,
+      selectedCol: null,
+      score: 0,
+      streak: 0,
+      attempts: 0
+    };
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function getCode(row, col) {
+      return `${row}${col}`;
+    }
+
+    function startNewRound() {
+      state.rabbitRow = randomInt(1, 3);
+      state.rabbitCol = randomInt(1, 3);
+      state.roundFinished = false;
+      state.selectedRow = null;
+      state.selectedCol = null;
+
+      const t = TRANSLATIONS[state.lang];
+      document.getElementById('statusHeadline').textContent = t.statusReady;
+      document.getElementById('statusHeadline').className = 'text-xs sm:text-sm md:text-base font-extrabold text-amber-200';
+      document.getElementById('statusSubline').textContent = t.statusSubline;
+      document.getElementById('coordInput').value = '';
+
+      sound.playGrassRustle();
+      renderGrid();
+    }
+
+    function selectTile(row, col) {
+      if (state.roundFinished) return;
+
+      state.selectedRow = row;
+      state.selectedCol = col;
+      state.roundFinished = true;
+      state.attempts += 1;
+
+      const chosenCode = getCode(row, col);
+      const rabbitCode = getCode(state.rabbitRow, state.rabbitCol);
+      const isWin = row === state.rabbitRow && col === state.rabbitCol;
+      const t = TRANSLATIONS[state.lang];
+
+      const headlineEl = document.getElementById('statusHeadline');
+      const sublineEl = document.getElementById('statusSubline');
+
+      if (isWin) {
+        state.score += 1;
+        state.streak += 1;
+        sound.playFoundRabbit();
+        headlineEl.textContent = t.foundMsg(chosenCode);
+        headlineEl.className = 'text-xs sm:text-sm md:text-base font-extrabold text-emerald-300';
+        sublineEl.textContent = t.foundSub;
+      } else {
+        state.streak = 0;
+        sound.playMissSound();
+        headlineEl.textContent = t.missMsg(chosenCode, rabbitCode);
+        headlineEl.className = 'text-xs sm:text-sm md:text-base font-extrabold text-rose-300';
+        sublineEl.textContent = t.missSub;
+      }
+
+      updateHud();
+      renderGrid();
+    }
+
+    /* Supports both 11..33 (row 1-3, col 1-3) and 01..33 (01-03 => row 1, 11-13 => row 1, 21-23 => row 2, 31-33 => row 3) */
+    function parseCoordinateInput(rawValue) {
+      const cleaned = rawValue.trim();
+      if (!/^\d{2}$/.test(cleaned)) return null;
+
+      const firstDigit = parseInt(cleaned[0], 10);
+      const secondDigit = parseInt(cleaned[1], 10);
+
+      if (secondDigit < 1 || secondDigit > 3) return null;
+
+      let row;
+      if (firstDigit === 0) {
+        row = 1;
+      } else if (firstDigit >= 1 && firstDigit <= 3) {
+        row = firstDigit;
+      } else {
+        return null;
+      }
+
+      return { row, col: secondDigit };
+    }
+
+    function handleCoordinateSubmit(event) {
+      event.preventDefault();
+      if (state.roundFinished) return;
+
+      const inputEl = document.getElementById('coordInput');
+      const parsed = parseCoordinateInput(inputEl.value);
+      const t = TRANSLATIONS[state.lang];
+
+      if (!parsed) {
+        document.getElementById('statusHeadline').textContent = t.invalidInput;
+        document.getElementById('statusHeadline').className = 'text-xs sm:text-sm md:text-base font-extrabold text-amber-300';
+        sound.playMissSound();
+        return;
+      }
+
+      selectTile(parsed.row, parsed.col);
+    }
+
+    function updateHud() {
+      document.getElementById('scoreValue').textContent = state.score;
+      document.getElementById('streakValue').textContent = state.streak;
+      document.getElementById('attemptsValue').textContent = state.attempts;
+    }
+
+    function renderGrid() {
+      const gridEl = document.getElementById('grid3x3');
+      const t = TRANSLATIONS[state.lang];
+      let html = '';
+
+      for (let r = 1; r <= 3; r++) {
+        for (let c = 1; c <= 3; c++) {
+          const code = getCode(r, c);
+          const isRabbitSpot = r === state.rabbitRow && c === state.rabbitCol;
+          const isSelected = r === state.selectedRow && c === state.selectedCol;
+
+          let cardStyle =
+            'bg-emerald-900/75 hover:bg-emerald-800/85 border-emerald-300/35 text-white';
+          let contentHTML = getGrassTileSVG(false, false);
+          let badgeStyle = 'bg-slate-950/75 text-amber-200 border-amber-300/30';
+
+          if (state.roundFinished) {
+            if (isRabbitSpot && isSelected) {
+              // Player found the rabbit!
+              cardStyle = 'bg-amber-300/25 border-2 border-amber-300 ring-4 ring-amber-300/30 bush-rustle';
+              contentHTML = getHoppingRabbitSVG();
+              badgeStyle = 'bg-emerald-500 text-slate-950 border-emerald-200';
+            } else if (isRabbitSpot && !isSelected) {
+              // Reveal where the rabbit was hiding when player missed
+              cardStyle = 'bg-emerald-950/85 border-2 border-amber-300/80 bush-rustle';
+              contentHTML = getHoppingRabbitSVG();
+              badgeStyle = 'bg-amber-300 text-slate-950 border-amber-100';
+            } else if (isSelected) {
+              // Player's wrong guess
+              cardStyle = 'bg-rose-950/70 border-2 border-rose-400/70 opacity-85';
+              contentHTML = getGrassTileSVG(true, true);
+              badgeStyle = 'bg-rose-500 text-white border-rose-300';
+            } else {
+              cardStyle = 'bg-emerald-950/55 border-emerald-500/20 opacity-75';
+              contentHTML = getGrassTileSVG(true, true);
+            }
+          }
+
+          html += `
+          <button
+            type="button"
+            onclick="selectTile(${r}, ${c})"
+            ${state.roundFinished ? 'disabled' : ''}
+            aria-label="Field patch ${code}, ${t.rowCol(r, c)}"
+            class="field-tile relative rounded-2xl border backdrop-blur-md p-2.5 sm:p-4 flex flex-col items-center justify-between min-h-[105px] sm:min-h-[132px] shadow-lg cursor-pointer disabled:cursor-default ${cardStyle}"
+          >
+            <div class="w-full flex items-center justify-between gap-1 text-[10px] sm:text-xs font-bold">
+              <span class="px-2 py-0.5 rounded-lg border font-display ${badgeStyle}">${code}</span>
+              <span class="text-emerald-100/80">${t.rowCol(r, c)}</span>
+            </div>
+
+            <div class="my-auto flex items-center justify-center">
+              ${contentHTML}
+            </div>
+
+            <span class="text-[10px] sm:text-xs font-semibold text-emerald-100/85">
+              ${state.roundFinished && isRabbitSpot ? '🐇' : '🌿'}
+            </span>
+          </button>`;
+        }
+      }
+
+      gridEl.innerHTML = html;
+    }
+
+    function applyLanguage() {
+      const t = TRANSLATIONS[state.lang];
+      document.documentElement.lang = t.lang;
+      document.documentElement.dir = t.dir;
+
+      document.getElementById('gameTitle').textContent = t.title;
+      document.getElementById('gameSubtitle').textContent = t.subtitle;
+      document.getElementById('scoreLabel').textContent = t.score;
+      document.getElementById('streakLabel').textContent = t.streak;
+      document.getElementById('attemptsLabel').textContent = t.attempts;
+      document.getElementById('langBtn').textContent = t.langBtn;
+      document.getElementById('coordLabel').textContent = t.coordLabel;
+      document.getElementById('coordInput').placeholder = t.coordPlaceholder;
+      document.getElementById('searchBtn').textContent = t.searchBtn;
+      document.getElementById('replayBtn').textContent = t.replayBtn;
+      document.getElementById('legendCodes').textContent = t.legendCodes;
+      document.getElementById('legendKeys').textContent = t.legendKeys;
+
+      if (!state.roundFinished) {
+        document.getElementById('statusHeadline').textContent = t.statusReady;
+        document.getElementById('statusSubline').textContent = t.statusSubline;
+      } else {
+        const chosenCode = getCode(state.selectedRow, state.selectedCol);
+        const rabbitCode = getCode(state.rabbitRow, state.rabbitCol);
+        const isWin = state.selectedRow === state.rabbitRow && state.selectedCol === state.rabbitCol;
+        document.getElementById('statusHeadline').textContent = isWin
+          ? t.foundMsg(chosenCode)
+          : t.missMsg(chosenCode, rabbitCode);
+        document.getElementById('statusSubline').textContent = isWin ? t.foundSub : t.missSub;
+      }
+
+      renderGrid();
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'en' ? 'ar' : 'en';
+      applyLanguage();
+    }
+
+    function toggleSound() {
+      const muted = sound.toggleMute();
+      document.getElementById('soundOnIcon').classList.toggle('hidden', muted);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', !muted);
+      if (!muted) {
+        sound.playGrassRustle();
+      }
+    }
+
+    /* Keyboard Shortcuts: 1-9 map to tiles 11..33, Enter/Space replays when round finishes */
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.id === 'coordInput') return;
+
+      if (state.roundFinished && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        startNewRound();
+        return;
+      }
+
+      if (!state.roundFinished && /^[1-9]$/.test(e.key)) {
+        const index = parseInt(e.key, 10) - 1;
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+        selectTile(row, col);
+      }
+    });
+
+    // Initialize First Round
+    state.rabbitRow = randomInt(1, 3);
+    state.rabbitCol = randomInt(1, 3);
+    updateHud();
+    applyLanguage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Underground Escape — Interactive 2D Adventure</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel (Thriller Titles), Inter (English UI), Cairo (Arabic UI), JetBrains Mono (Retro Banners) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-midnight: #0d1117;
+      --bg-panel: #161b22;
+      --border-slate: #30363d;
+      --amber-torch: #f59e0b;
+      --emerald-glow: #10b981;
+      --crimson-danger: #ef4444;
+    }
+
+    body {
+      background-color: var(--bg-midnight);
+      color: #e6edf3;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.08) 0%, transparent 55%),
+        radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
+    }
+
+    html[dir="rtl"] body {
+      font-family: 'Cairo', sans-serif;
+    }
+
+    .font-cinzel {
+      font-family: 'Cinzel', serif;
+    }
+
+    html[dir="rtl"] .font-cinzel {
+      font-family: 'Cairo', sans-serif;
+      font-weight: 800;
+    }
+
+    .font-mono-banner {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Interactive SVG hotspot animations */
+    .svg-interactive {
+      cursor: pointer;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .svg-interactive:hover,
+    .svg-interactive:focus-visible {
+      transform: translateY(-7px) scale(1.03);
+      filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.85));
+      outline: none;
+    }
+
+    .svg-interactive:active {
+      transform: translateY(-2px) scale(0.99);
+    }
+
+    /* Subtle torch flicker animation */
+    @keyframes torchFlicker {
+      0%, 100% { opacity: 0.92; transform: scale(1); }
+      25% { opacity: 0.78; transform: scale(0.97); }
+      50% { opacity: 1; transform: scale(1.03); }
+      75% { opacity: 0.84; transform: scale(0.99); }
+    }
+
+    .torch-flame {
+      animation: torchFlicker 2.6s infinite ease-in-out;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+
+    /* Floating key animation */
+    @keyframes keyFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .key-float {
+      animation: keyFloat 2.4s infinite ease-in-out;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Scene transition fade */
+    @keyframes sceneFadeIn {
+      from { opacity: 0; transform: scale(1.015); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .scene-enter {
+      animation: sceneFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Danger pulse border */
+    @keyframes dangerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 24px 2px rgba(239, 68, 68, 0.35); }
+    }
+
+    .danger-frame {
+      animation: dangerPulse 2.2s infinite ease-in-out;
+    }
+
+    /* Victory glow */
+    @keyframes victoryGlow {
+      0%, 100% { box-shadow: 0 0 20px 2px rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 36px 6px rgba(245, 158, 11, 0.45); }
+    }
+
+    .victory-frame {
+      animation: victoryGlow 2.8s infinite ease-in-out;
+    }
+
+    /* Choice button tactile styling */
+    .choice-btn {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .choice-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .choice-btn:active {
+      transform: translateY(0px);
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- TOP HUD HEADER -->
+  <header class="w-full border-b border-[#30363d] bg-[#161b22]/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-700/10 border border-amber-500/40 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="hudTitle" class="font-cinzel text-sm sm:text-base font-bold tracking-wider text-amber-400 uppercase leading-tight">
+            The Underground Escape
+          </h1>
+          <p id="hudSubtitle" class="text-[11px] text-slate-400 leading-tight">
+            Interactive Escape Adventure
+          </p>
+        </div>
+      </div>
+
+      <!-- Stage Progress & Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Stage Badge -->
+        <div id="stageBadge" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-[#30363d] text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="stageLabel">Prologue</span>
+        </div>
+
+        <!-- Inventory Key Slot -->
+        <div id="inventorySlot" class="px-2.5 py-1 rounded-lg bg-[#0d1117] border border-[#30363d] text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 text-slate-500" title="Inventory">
+          <svg id="inventoryIcon" class="w-3.5 h-3.5 text-slate-600 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+          </svg>
+          <span id="inventoryText" class="hidden sm:inline">No Key</span>
+        </div>
+
+        <!-- Language Toggle -->
+        <button id="langToggleBtn" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-slate-800 border border-[#30363d] hover:border-amber-500/50 text-xs font-bold text-amber-300 transition cursor-pointer" title="Switch Language">
+          العربية
+        </button>
+
+        <!-- Audio Toggle -->
+        <button id="soundToggleBtn" onclick="toggleSound()" class="p-1.5 rounded-lg bg-[#0d1117] hover:bg-slate-800 border border-[#30363d] text-slate-300 hover:text-amber-400 transition cursor-pointer" aria-label="Toggle Sound">
+          <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <!-- Restart Button -->
+        <button id="restartTopBtn" onclick="restartGame()" class="p-1.5 rounded-lg bg-[#0d1117] hover:bg-slate-800 border border-[#30363d] text-slate-300 hover:text-emerald-400 transition cursor-pointer" title="Restart Game">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN GAME STAGE -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-center gap-4">
+
+    <!-- ILLUSTRATION VIEWPORT CARD -->
+    <section id="sceneCard" class="relative w-full rounded-2xl bg-[#161b22] border border-[#30363d] shadow-2xl overflow-hidden transition-all duration-500">
+      <!-- Aspect-ratio container for the 2D Artwork + Particle Canvas -->
+      <div class="relative w-full aspect-[16/9] max-h-[430px] bg-[#090c10] overflow-hidden select-none">
+        <!-- SVG Illustration Layer -->
+        <div id="svgSceneContainer" class="w-full h-full"></div>
+
+        <!-- HTML5 Canvas Atmospheric Lighting & Particles Overlay -->
+        <canvas id="ambientCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Interactive Hotspot Hint Pill (shown on decision stages) -->
+        <div id="interactiveHint" class="hidden absolute top-3 left-3 right-3 flex justify-center pointer-events-none">
+          <span id="interactiveHintText" class="px-3 py-1 rounded-full bg-[#0d1117]/80 backdrop-blur-md border border-amber-500/40 text-amber-300 text-[11px] sm:text-xs font-medium shadow-lg">
+            Click directly on the scene objects or select an option below
+          </span>
+        </div>
+
+        <!-- Ending Overlay Banner (GAME OVER / YOU WIN) -->
+        <div id="endingBanner" class="hidden absolute inset-0 bg-gradient-to-t from-[#0d1117] via-[#0d1117]/40 to-transparent flex flex-col items-center justify-end pb-4 sm:pb-6 pointer-events-none">
+          <div id="endingBadge" class="px-6 py-2.5 rounded-xl border-2 backdrop-blur-md shadow-2xl transform transition-all">
+            <h2 id="endingBannerTitle" class="font-mono-banner text-2xl sm:text-4xl font-extrabold tracking-widest uppercase">
+              GAME OVER
+            </h2>
+          </div>
+        </div>
+      </div>
+
+      <!-- NARRATIVE & CONTROLS PANEL -->
+      <div class="p-4 sm:p-6 bg-[#161b22] border-t border-[#30363d] flex flex-col gap-4">
+        <!-- Scene Header & Step Indicator -->
+        <div class="flex items-center justify-between gap-2">
+          <span id="sceneHeading" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-400">
+            Chapter I — The Quiet Night
+          </span>
+          <span id="stepCounter" class="text-xs font-mono text-slate-400">
+            1 / 3
+          </span>
+        </div>
+
+        <!-- Story Text Box -->
+        <div class="min-h-[68px] sm:min-h-[76px] flex items-center">
+          <p id="narrativeText" class="text-sm sm:text-base md:text-lg text-slate-100 leading-relaxed font-medium">
+            Imagine yourself walking alone in safety...
+          </p>
+        </div>
+
+        <!-- Choice Path Summary (Displayed on Endings) -->
+        <div id="pathSummaryBox" class="hidden p-3 rounded-xl bg-[#0d1117] border border-[#30363d] flex flex-wrap items-center gap-2 text-xs">
+          <span id="pathSummaryLabel" class="font-bold text-slate-400 uppercase tracking-wider">Your Path:</span>
+          <div id="pathChips" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- Action / Choice Buttons Grid -->
+        <div id="choicesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 pt-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER HINT -->
+  <footer class="w-full py-2.5 px-4 text-center text-[11px] text-slate-500 border-t border-[#30363d]/50">
+    <span id="footerHint">Tip: Use keys 1–4 or Enter on desktop, or tap any illustrated tile, door, or window directly.</span>
+  </footer>
+
+  <script>
+    /* ============================================================================
+       1. SOUND EFFECTS ENGINE (Web Audio API Synthesizer - No External Files)
+       ============================================================================ */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      playSuspense() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.linearRampToValueAtTime(55, now + 0.65);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(280, now);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.72);
+      }
+
+      playKeyChime() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const notes = [587.33, 880, 1174.66, 1567.98]; // D5, A5, D6, G6
+        notes.forEach((freq, idx) => {
+          const now = this.ctx.currentTime + idx * 0.08;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.46);
+        });
+      }
+
+      playDoorCreak() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(210, now + 0.25);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.5);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.Q.setValueAtTime(6, now);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.55);
+      }
+
+      playSnakeHiss() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.6;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(4200, now);
+        filter.Q.setValueAtTime(3.5, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playGameOver() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const freqs = [196.0, 185.0, 174.61, 130.81]; // G3 -> F#3 -> F3 -> C3
+        freqs.forEach((f, idx) => {
+          const now = this.ctx.currentTime + idx * 0.22;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(480, now);
+
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.46);
+        });
+      }
+
+      playWin() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const chord = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        chord.forEach((f, idx) => {
+          const now = this.ctx.currentTime + idx * 0.11;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.76);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ============================================================================
+       2. BESPOKE 2D DIGITAL-ILLUSTRATION SVG ARTWORK GENERATOR (All 15 Scenes)
+       ============================================================================ */
+    function getSceneSVG(sceneId, lang) {
+      const isAr = lang === 'ar';
+
+      switch (sceneId) {
+        /* ------------------------------------------------------------------------
+           INTRO 1: Lone traveler walking down a moonlit cobblestone street
+           ------------------------------------------------------------------------ */
+        case 'intro_1':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#070b14"/>
+                <stop offset="60%" stop-color="#111b2e"/>
+                <stop offset="100%" stop-color="#1b263b"/>
+              </linearGradient>
+              <radialGradient id="moonGlow1" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+                <stop offset="35%" stop-color="#fde047" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="lampLight1" cx="50%" cy="20%" r="70%">
+                <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.55"/>
+                <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="road1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#1e293b"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Night Sky -->
+            <rect width="800" height="420" fill="url(#sky1)"/>
+            <!-- Stars -->
+            <circle cx="110" cy="55" r="1.5" fill="#fff" opacity="0.8"/>
+            <circle cx="240" cy="40" r="1.2" fill="#fff" opacity="0.6"/>
+            <circle cx="460" cy="65" r="1.8" fill="#fef08a" opacity="0.85"/>
+            <circle cx="540" cy="35" r="1.3" fill="#fff" opacity="0.7"/>
+            <circle cx="720" cy="70" r="1.6" fill="#fff" opacity="0.75"/>
+
+            <!-- Moon -->
+            <circle cx="630" cy="85" r="85" fill="url(#moonGlow1)"/>
+            <circle cx="630" cy="85" r="28" fill="#fef9c3"/>
+
+            <!-- Distant City Buildings -->
+            <path d="M0 290 L0 160 L75 160 L75 195 L140 195 L140 135 L220 135 L220 210 L310 210 L310 175 L390 175 L390 230 L490 230 L490 150 L580 150 L580 205 L680 205 L680 140 L800 140 L800 290 Z" fill="#0b111e"/>
+            <!-- Lit House Windows in Distance -->
+            <rect x="160" y="155" width="10" height="14" rx="1" fill="#f59e0b" opacity="0.45"/>
+            <rect x="182" y="155" width="10" height="14" rx="1" fill="#f59e0b" opacity="0.25"/>
+            <rect x="515" y="172" width="11" height="15" rx="1" fill="#f59e0b" opacity="0.4"/>
+            <rect x="705" y="165" width="12" height="16" rx="1" fill="#f59e0b" opacity="0.35"/>
+
+            <!-- Cobblestone Road & Sidewalk -->
+            <rect x="0" y="285" width="800" height="135" fill="url(#road1)"/>
+            <line x1="0" y1="292" x2="800" y2="292" stroke="#334155" stroke-width="3"/>
+            <!-- Subtle cobblestone arcs -->
+            <g stroke="#334155" stroke-width="1.5" opacity="0.45" fill="none">
+              <path d="M120 330 Q145 322 170 330"/>
+              <path d="M290 355 Q320 346 350 355"/>
+              <path d="M480 335 Q510 326 540 335"/>
+              <path d="M610 370 Q645 360 680 370"/>
+            </g>
+
+            <!-- Ornate Vintage Streetlamp (Left-Center) -->
+            <ellipse cx="260" cy="270" rx="170" ry="130" fill="url(#lampLight1)"/>
+            <rect x="256" y="135" width="8" height="160" fill="#1e293b"/>
+            <path d="M244 295 L276 295 L270 280 L250 280 Z" fill="#0f172a"/>
+            <!-- Lantern Head -->
+            <polygon points="246,135 274,135 268,108 252,108" fill="#fef08a" stroke="#0f172a" stroke-width="2.5"/>
+            <polygon points="242,108 278,108 260,94" fill="#0f172a"/>
+
+            <!-- Peaceful Traveler Silhouette Walking Right -->
+            <g transform="translate(355, 208)">
+              <!-- Ground Shadow -->
+              <ellipse cx="22" cy="96" rx="34" ry="7" fill="#020617" opacity="0.75"/>
+              <!-- Legs in walking stride -->
+              <path d="M18 52 L6 93 L14 95 L24 58" fill="#1e293b"/>
+              <path d="M26 52 L38 92 L30 95 L21 58" fill="#334155"/>
+              <!-- Coat / Torso -->
+              <path d="M10 22 C10 16 34 16 34 22 L38 58 L8 58 Z" fill="#2563eb"/>
+              <!-- Shoulder Bag -->
+              <path d="M14 20 L32 46" stroke="#92400e" stroke-width="3.5"/>
+              <rect x="27" y="42" width="13" height="11" rx="2" fill="#b45309"/>
+              <!-- Head -->
+              <circle cx="22" cy="10" r="8.5" fill="#fbbf24"/>
+              <path d="M14 9 C14 2 30 2 30 9 Z" fill="#1e293b"/>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           INTRO 2: Criminals ambushing the traveler in a misty alley
+           ------------------------------------------------------------------------ */
+        case 'intro_2':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="alleySky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#09050d"/>
+                <stop offset="100%" stop-color="#1f1124"/>
+              </linearGradient>
+              <linearGradient id="headlightBeam" x1="0" y1="0" x2="1" y2="0.4">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+              </linearGradient>
+              <radialGradient id="ambushSpot" cx="50%" cy="62%" r="45%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#09050d" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="url(#alleySky)"/>
+
+            <!-- Towering Dark Alley Walls -->
+            <polygon points="0,0 240,70 240,310 0,390" fill="#11131a"/>
+            <polygon points="800,0 560,70 560,310 800,390" fill="#0d0f14"/>
+            <rect x="240" y="70" width="320" height="240" fill="#07080c"/>
+
+            <!-- Dramatic Red & Amber Spotlight Beams -->
+            <polygon points="0,120 520,340 320,380 0,240" fill="url(#headlightBeam)"/>
+            <ellipse cx="400" cy="285" rx="260" ry="95" fill="url(#ambushSpot)"/>
+
+            <!-- Alley Ground -->
+            <polygon points="0,390 240,310 560,310 800,390 800,420 0,420" fill="#161922"/>
+
+            <!-- Menacing Kidnapper 1 (Left Foreground Silhouette) -->
+            <g transform="translate(175, 155)">
+              <path d="M25 35 C25 22 65 22 65 35 L78 135 L12 135 Z" fill="#090a0f"/>
+              <circle cx="45" cy="18" r="14" fill="#090a0f"/>
+              <!-- Glowing menacing eyes -->
+              <ellipse cx="41" cy="17" rx="3" ry="1.5" fill="#ef4444"/>
+              <ellipse cx="51" cy="17" rx="3" ry="1.5" fill="#ef4444"/>
+              <!-- Outstretched grabbing arm -->
+              <path d="M62 48 L112 72 L108 82 L58 62 Z" fill="#090a0f"/>
+            </g>
+
+            <!-- Startled Hero in Center -->
+            <g transform="translate(375, 200)">
+              <ellipse cx="22" cy="105" rx="32" ry="7" fill="#000" opacity="0.8"/>
+              <path d="M14 55 L8 102 L16 102 L22 62" fill="#1e293b"/>
+              <path d="M28 55 L36 102 L28 102 L22 62" fill="#1e293b"/>
+              <path d="M10 24 C10 17 34 17 34 24 L36 58 L8 58 Z" fill="#2563eb"/>
+              <!-- Raised arms in shock -->
+              <path d="M10 26 L-6 10 L0 5 L14 22" fill="#2563eb"/>
+              <path d="M34 26 L48 10 L42 5 L30 22" fill="#2563eb"/>
+              <circle cx="22" cy="11" r="8.5" fill="#fbbf24"/>
+              <!-- Exclamation Shock Marks -->
+              <path d="M22 -14 L22 -4 M22 0 L22 2" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- Menacing Kidnapper 2 (Right Silhouette) -->
+            <g transform="translate(515, 160)">
+              <path d="M20 35 C20 22 62 22 62 35 L72 135 L10 135 Z" fill="#090a0f"/>
+              <circle cx="41" cy="18" r="13.5" fill="#090a0f"/>
+              <ellipse cx="35" cy="17" rx="3" ry="1.5" fill="#ef4444"/>
+              <ellipse cx="45" cy="17" rx="3" ry="1.5" fill="#ef4444"/>
+              <!-- Grabbing arm -->
+              <path d="M22 48 L-28 70 L-24 80 L26 62 Z" fill="#090a0f"/>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           INTRO 3: Underground stone cellar in a massive spooky house
+           ------------------------------------------------------------------------ */
+        case 'intro_3':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="cellarLantern" cx="50%" cy="32%" r="55%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.45"/>
+                <stop offset="50%" stop-color="#b45309" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#090c10" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="moonBeamVent" x1="0" y1="0" x2="0.4" y2="1">
+                <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.32"/>
+                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Stone Dungeon Background -->
+            <rect width="800" height="420" fill="#0f131a"/>
+            <!-- Stone Brick Pattern -->
+            <g stroke="#1e2530" stroke-width="2" fill="#151b24">
+              <rect x="40" y="40" width="90" height="40" rx="3"/>
+              <rect x="140" y="40" width="110" height="40" rx="3"/>
+              <rect x="540" y="55" width="100" height="42" rx="3"/>
+              <rect x="650" y="55" width="95" height="42" rx="3"/>
+              <rect x="70" y="140" width="105" height="44" rx="3"/>
+              <rect x="610" y="160" width="115" height="44" rx="3"/>
+            </g>
+
+            <!-- High Barred Dungeon Vent (Top Left) -->
+            <rect x="115" y="45" width="95" height="55" rx="6" fill="#070d19" stroke="#334155" stroke-width="4"/>
+            <line x1="138" y1="45" x2="138" y2="100" stroke="#475569" stroke-width="4"/>
+            <line x1="162" y1="45" x2="162" y2="100" stroke="#475569" stroke-width="4"/>
+            <line x1="186" y1="45" x2="186" y2="100" stroke="#475569" stroke-width="4"/>
+            <!-- Moonlight shaft from vent -->
+            <polygon points="115,100 210,100 320,330 80,330" fill="url(#moonBeamVent)"/>
+
+            <!-- Heavy Riveted Iron Cell Door (Right Center) -->
+            <g transform="translate(470, 95)">
+              <rect x="-10" y="-10" width="160" height="230" rx="8" fill="#1e293b"/>
+              <rect x="0" y="0" width="140" height="220" rx="4" fill="#27303f" stroke="#0f172a" stroke-width="4"/>
+              <!-- Iron Crossbars -->
+              <rect x="0" y="45" width="140" height="14" fill="#1e293b"/>
+              <rect x="0" y="155" width="140" height="14" fill="#1e293b"/>
+              <!-- Small Barred Window -->
+              <rect x="48" y="75" width="44" height="36" rx="3" fill="#090d16" stroke="#475569" stroke-width="3"/>
+              <line x1="62" y1="75" x2="62" y2="111" stroke="#64748b" stroke-width="3"/>
+              <line x1="78" y1="75" x2="78" y2="111" stroke="#64748b" stroke-width="3"/>
+              <!-- Heavy Keyhole Lock -->
+              <rect x="14" y="112" width="22" height="32" rx="3" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+              <circle cx="25" cy="123" r="3.5" fill="#f59e0b"/>
+              <polygon points="23,125 27,125 28,136 22,136" fill="#f59e0b"/>
+            </g>
+
+            <!-- Cobwebs in Top Corners -->
+            <path d="M0 0 Q65 25 90 0 M0 0 Q45 55 0 85 M15 0 Q40 35 0 48" stroke="#64748b" stroke-width="1.2" fill="none" opacity="0.45"/>
+            <path d="M800 0 Q735 25 710 0 M800 0 Q755 55 800 85" stroke="#64748b" stroke-width="1.2" fill="none" opacity="0.45"/>
+
+            <!-- Cellar Floor -->
+            <polygon points="0,315 800,315 800,420 0,420" fill="#11161f"/>
+            <line x1="0" y1="315" x2="800" y2="315" stroke="#283142" stroke-width="3"/>
+
+            <!-- Hanging Flickering Lantern -->
+            <ellipse cx="360" cy="150" rx="220" ry="180" fill="url(#cellarLantern)"/>
+            <line x1="360" y1="0" x2="360" y2="85" stroke="#334155" stroke-width="3"/>
+            <g class="torch-flame">
+              <rect x="348" y="85" width="24" height="32" rx="5" fill="#f59e0b" stroke="#78350f" stroke-width="2.5"/>
+              <circle cx="360" cy="101" r="7" fill="#fef08a"/>
+            </g>
+
+            <!-- Captive Hero Sitting/Standing Near Wall -->
+            <g transform="translate(230, 225)">
+              <ellipse cx="25" cy="95" rx="35" ry="7" fill="#020617" opacity="0.8"/>
+              <path d="M12 52 L6 92 L16 92 L22 58" fill="#1e293b"/>
+              <path d="M30 52 L38 92 L28 92 L22 58" fill="#1e293b"/>
+              <path d="M10 22 C10 15 36 15 36 22 L38 56 L8 56 Z" fill="#2563eb"/>
+              <circle cx="23" cy="10" r="8.5" fill="#fbbf24"/>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 1: The Three Identical Architectural Stone Floor Tiles
+           ------------------------------------------------------------------------ */
+        case 'stage_1':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="roomTorch1" cx="50%" cy="16%" r="68%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.42"/>
+                <stop offset="55%" stop-color="#92400e" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#070a10" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="unifiedSlateGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#283344"/>
+                <stop offset="55%" stop-color="#1a2230"/>
+                <stop offset="100%" stop-color="#111722"/>
+              </linearGradient>
+              <linearGradient id="unifiedBevelGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#475569"/>
+                <stop offset="100%" stop-color="#1e293b"/>
+              </linearGradient>
+              <linearGradient id="floorDepthGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#121822"/>
+                <stop offset="100%" stop-color="#090d14"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Dungeon Wall & Torchlight -->
+            <rect width="800" height="420" fill="#0a0e16"/>
+            <rect width="800" height="420" fill="url(#roomTorch1)"/>
+
+            <!-- Layered Stone Brickwork on Back Wall -->
+            <g stroke="#161e2c" stroke-width="2" fill="#0f1520" opacity="0.75">
+              <rect x="30" y="25" width="110" height="36" rx="3"/>
+              <rect x="148" y="25" width="125" height="36" rx="3"/>
+              <rect x="525" y="25" width="125" height="36" rx="3"/>
+              <rect x="658" y="25" width="110" height="36" rx="3"/>
+              <rect x="55" y="69" width="120" height="36" rx="3"/>
+              <rect x="183" y="69" width="105" height="36" rx="3"/>
+              <rect x="510" y="69" width="105" height="36" rx="3"/>
+              <rect x="623" y="69" width="120" height="36" rx="3"/>
+              <rect x="40" y="113" width="115" height="36" rx="3"/>
+              <rect x="645" y="113" width="115" height="36" rx="3"/>
+            </g>
+
+            <!-- Wall Torches Flanking Locked Door -->
+            <g transform="translate(245, 72)">
+              <rect x="-5" y="16" width="10" height="28" rx="2" fill="#334155"/>
+              <g class="torch-flame">
+                <path d="M0 -14 C10 0 11 12 0 18 C-11 12 -10 0 0 -14 Z" fill="#f59e0b"/>
+                <path d="M0 -5 C5 3 5 11 0 15 C-5 11 -5 3 0 -5 Z" fill="#fef08a"/>
+              </g>
+            </g>
+            <g transform="translate(555, 72)">
+              <rect x="-5" y="16" width="10" height="28" rx="2" fill="#334155"/>
+              <g class="torch-flame">
+                <path d="M0 -14 C10 0 11 12 0 18 C-11 12 -10 0 0 -14 Z" fill="#f59e0b"/>
+                <path d="M0 -5 C5 3 5 11 0 15 C-5 11 -5 3 0 -5 Z" fill="#fef08a"/>
+              </g>
+            </g>
+
+            <!-- Locked Exit Door in Background -->
+            <g transform="translate(335, 28)">
+              <rect x="-6" y="-6" width="142" height="184" rx="8" fill="#1e293b"/>
+              <rect x="0" y="0" width="130" height="172" rx="5" fill="#232d3d" stroke="#475569" stroke-width="2.5"/>
+              <rect x="12" y="14" width="106" height="62" rx="3" fill="#1a2230" stroke="#334155" stroke-width="2"/>
+              <rect x="12" y="88" width="106" height="70" rx="3" fill="#1a2230" stroke="#334155" stroke-width="2"/>
+              <rect x="96" y="76" width="14" height="22" rx="2" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+              <circle cx="103" cy="84" r="2.5" fill="#f59e0b"/>
+            </g>
+
+            <!-- Cellar Floor & Mortar Grid -->
+            <polygon points="0,200 800,200 800,420 0,420" fill="url(#floorDepthGrad)"/>
+            <line x1="0" y1="200" x2="800" y2="200" stroke="#334155" stroke-width="3"/>
+            <g stroke="#1e293b" stroke-width="1.5" opacity="0.65">
+              <line x1="0" y1="242" x2="800" y2="242"/>
+              <line x1="0" y1="295" x2="800" y2="295"/>
+              <line x1="0" y1="362" x2="800" y2="362"/>
+              <line x1="200" y1="200" x2="140" y2="420"/>
+              <line x1="400" y1="200" x2="400" y2="420"/>
+              <line x1="600" y1="200" x2="660" y2="420"/>
+            </g>
+
+            <!-- Reusable Unified Stone Tile Template Definition -->
+            <defs>
+              <g id="unifiedFloorTile">
+                <!-- Deep Mortar Shadow -->
+                <rect x="-86" y="-54" width="172" height="114" rx="10" fill="#05070c"/>
+                <!-- Outer Bevel Frame -->
+                <rect x="-86" y="-58" width="172" height="112" rx="10" fill="url(#unifiedBevelGrad)" stroke="#64748b" stroke-width="2"/>
+                <!-- Inner Slate Slab -->
+                <rect x="-76" y="-48" width="152" height="92" rx="7" fill="url(#unifiedSlateGrad)" stroke="#334155" stroke-width="1.5"/>
+                <!-- Subtle Corner Rivets & Ornamental Trim -->
+                <circle cx="-65" cy="-37" r="2.5" fill="#94a3b8" opacity="0.7"/>
+                <circle cx="65" cy="-37" r="2.5" fill="#94a3b8" opacity="0.7"/>
+                <circle cx="-65" cy="33" r="2.5" fill="#94a3b8" opacity="0.7"/>
+                <circle cx="65" cy="33" r="2.5" fill="#94a3b8" opacity="0.7"/>
+                <rect x="-56" y="-28" width="112" height="52" rx="4" fill="none" stroke="#f59e0b" stroke-width="1.2" opacity="0.35"/>
+                <!-- Center Emblem Socket -->
+                <circle cx="0" cy="-2" r="18" fill="#0d121a" stroke="#475569" stroke-width="1.5"/>
+              </g>
+            </defs>
+
+            <!-- TILE 1 (Identical Template, Label "1") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Floor Tile 1" onclick="handleChoice('stage_1', 0)" onkeydown="if(event.key==='Enter')handleChoice('stage_1', 0)">
+              <g transform="translate(175, 298)">
+                <use href="#unifiedFloorTile"/>
+                <text x="0" y="5" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">1</text>
+              </g>
+            </g>
+
+            <!-- TILE 2 (Identical Template, Label "2") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Floor Tile 2" onclick="handleChoice('stage_1', 1)" onkeydown="if(event.key==='Enter')handleChoice('stage_1', 1)">
+              <g transform="translate(400, 298)">
+                <use href="#unifiedFloorTile"/>
+                <text x="0" y="5" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">2</text>
+              </g>
+            </g>
+
+            <!-- TILE 3 (Identical Template, Label "3") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Floor Tile 3" onclick="handleChoice('stage_1', 2)" onkeydown="if(event.key==='Enter')handleChoice('stage_1', 2)">
+              <g transform="translate(625, 298)">
+                <use href="#unifiedFloorTile"/>
+                <text x="0" y="5" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">3</text>
+              </g>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 1 OUTCOME (Tile 1): Gleaming Golden Skeleton Key Found!
+           ------------------------------------------------------------------------ */
+        case 'stage_1_win':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="keyBeam" cx="50%" cy="55%" r="50%">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0.55"/>
+                <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="goldKeyGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="45%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#0d1117"/>
+            <ellipse cx="400" cy="240" rx="340" ry="200" fill="url(#keyBeam)"/>
+
+            <!-- Stone Floor Close-Up -->
+            <rect x="0" y="90" width="800" height="330" fill="#151b26"/>
+
+            <!-- Recessed Secret Compartment -->
+            <polygon points="240,185 560,185 595,335 205,335" fill="#070a10" stroke="#334155" stroke-width="4"/>
+
+            <!-- Slid-Aside Sapphire Tile on Left -->
+            <polygon points="65,155 255,155 235,285 35,285" fill="#1d4ed8" stroke="#60a5fa" stroke-width="2.5" opacity="0.9"/>
+
+            <!-- Gleaming Golden Skeleton Key Floating in Center -->
+            <g class="key-float" transform="translate(310, 215)">
+              <!-- Bow (Ornate Ring) -->
+              <circle cx="35" cy="40" r="28" fill="none" stroke="url(#goldKeyGrad)" stroke-width="10"/>
+              <circle cx="35" cy="40" r="14" fill="none" stroke="#fef9c3" stroke-width="2"/>
+              <!-- Shaft -->
+              <rect x="60" y="34" width="105" height="12" rx="4" fill="url(#goldKeyGrad)"/>
+              <!-- Key Teeth -->
+              <rect x="130" y="44" width="10" height="22" rx="2" fill="url(#goldKeyGrad)"/>
+              <rect x="150" y="44" width="12" height="28" rx="2" fill="url(#goldKeyGrad)"/>
+              <!-- Sparkle Stars -->
+              <path d="M165 12 L169 22 L179 26 L169 30 L165 40 L161 30 L151 26 L161 22 Z" fill="#fef9c3"/>
+              <path d="M22 -5 L24 2 L31 4 L24 6 L22 13 L20 6 L13 4 L20 2 Z" fill="#fef08a"/>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 1 OUTCOME (Tile 2): Venomous Snake Attack!
+           ------------------------------------------------------------------------ */
+        case 'stage_1_snake':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="venomGlow" cx="50%" cy="50%" r="55%">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/>
+                <stop offset="60%" stop-color="#10b981" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#090c10" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="viperBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#10b981"/>
+                <stop offset="50%" stop-color="#065f46"/>
+                <stop offset="100%" stop-color="#022c22"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#090d12"/>
+            <rect width="800" height="420" fill="url(#venomGlow)"/>
+
+            <!-- Shattered Emerald Tile Debris -->
+            <polygon points="220,335 330,305 310,365 190,375" fill="#047857" stroke="#34d399" stroke-width="2"/>
+            <polygon points="480,310 595,340 570,380 465,360" fill="#047857" stroke="#34d399" stroke-width="2"/>
+            <ellipse cx="400" cy="345" rx="145" ry="38" fill="#030508"/>
+
+            <!-- Coiled Giant Venomous Viper Lunging Upward -->
+            <path d="M330 350 C280 290 490 280 450 220 C415 170 335 185 375 115" stroke="url(#viperBody)" stroke-width="34" stroke-linecap="round" fill="none"/>
+            <!-- Viper Hood & Head -->
+            <path d="M340 130 C325 85 365 55 405 55 C445 55 480 88 462 132 C442 162 362 162 340 130 Z" fill="#065f46" stroke="#34d399" stroke-width="3"/>
+            <!-- Glowing Slit Eyes -->
+            <ellipse cx="382" cy="96" rx="8" ry="5" fill="#ef4444"/>
+            <line x1="382" y1="91" x2="382" y2="101" stroke="#000" stroke-width="2"/>
+            <ellipse cx="426" cy="96" rx="8" ry="5" fill="#ef4444"/>
+            <line x1="426" y1="91" x2="426" y2="101" stroke="#000" stroke-width="2"/>
+
+            <!-- Open Jaws & Dripping Fangs -->
+            <ellipse cx="404" cy="126" rx="22" ry="16" fill="#450a0a"/>
+            <!-- Left & Right Sharp Fangs -->
+            <polygon points="389,113 395,113 391,134" fill="#f8fafc"/>
+            <polygon points="413,113 419,113 417,134" fill="#f8fafc"/>
+            <!-- Dripping Green Venom -->
+            <circle cx="391" cy="142" r="3" fill="#4ade80"/>
+            <circle cx="417" cy="146" r="3.5" fill="#4ade80"/>
+            <!-- Forked Tongue -->
+            <path d="M404 138 L404 162 L396 172 M404 162 L412 172" stroke="#f43f5e" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 1 OUTCOME (Tile 3): Deep Abyssal Hole!
+           ------------------------------------------------------------------------ */
+        case 'stage_1_hole':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="abyssGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#000000"/>
+                <stop offset="65%" stop-color="#090d16"/>
+                <stop offset="100%" stop-color="#450a0a"/>
+              </radialGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#141923"/>
+            <!-- Jagged Collapsed Floor Opening -->
+            <polygon points="150,70 650,70 710,360 90,360" fill="url(#abyssGrad)" stroke="#ef4444" stroke-width="3"/>
+            <!-- Concentric Depth Rings -->
+            <ellipse cx="400" cy="215" rx="220" ry="110" fill="none" stroke="#1e293b" stroke-width="2" opacity="0.6"/>
+            <ellipse cx="400" cy="215" rx="150" ry="72" fill="none" stroke="#1e293b" stroke-width="2" opacity="0.45"/>
+            <ellipse cx="400" cy="215" rx="85" ry="40" fill="none" stroke="#ef4444" stroke-width="1.5" opacity="0.35"/>
+
+            <!-- Broken Crimson Tile Fragments Falling -->
+            <polygon points="220,130 265,120 250,155" fill="#b91c1c"/>
+            <polygon points="545,145 585,165 555,185" fill="#b91c1c"/>
+            <polygon points="310,275 340,268 332,292" fill="#991b1b"/>
+
+            <!-- Falling Hero Silhouette -->
+            <g transform="translate(372, 165) rotate(-18)">
+              <circle cx="26" cy="14" r="9" fill="#fbbf24"/>
+              <path d="M12 28 L40 28 L34 62 L18 62 Z" fill="#2563eb"/>
+              <path d="M12 30 L-6 12" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+              <path d="M40 30 L56 10" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+              <path d="M20 62 L12 88" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+              <path d="M32 62 L44 86" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+            </g>
+
+            <!-- Speed / Fall Lines -->
+            <line x1="330" y1="120" x2="330" y2="175" stroke="#94a3b8" stroke-width="2" opacity="0.4"/>
+            <line x1="470" y1="130" x2="470" y2="195" stroke="#94a3b8" stroke-width="2" opacity="0.4"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 2: The Four Identical Heavy Underground Doors
+           ------------------------------------------------------------------------ */
+        case 'stage_2':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="corridorLight2" cx="50%" cy="18%" r="68%">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.38"/>
+                <stop offset="60%" stop-color="#78350f" stop-opacity="0.12"/>
+                <stop offset="100%" stop-color="#090d14" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="heavyDoorWood" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#2c1d16"/>
+                <stop offset="50%" stop-color="#3b271d"/>
+                <stop offset="100%" stop-color="#221610"/>
+              </linearGradient>
+              <linearGradient id="ironTrimGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#64748b"/>
+                <stop offset="50%" stop-color="#334155"/>
+                <stop offset="100%" stop-color="#1e293b"/>
+              </linearGradient>
+
+              <!-- Reusable Unified Underground Door Template -->
+              <g id="unifiedDungeonDoor">
+                <!-- Deep Stone Alcove Frame -->
+                <rect x="-62" y="-114" width="124" height="228" rx="8" fill="#090d14" stroke="#334155" stroke-width="2.5"/>
+                <!-- Heavy Timber & Iron Door Leaf -->
+                <rect x="-54" y="-106" width="108" height="214" rx="5" fill="url(#heavyDoorWood)" stroke="#475569" stroke-width="2"/>
+                <!-- Wood Plank Grain Lines -->
+                <line x1="-27" y1="-104" x2="-27" y2="106" stroke="#1a100b" stroke-width="1.8"/>
+                <line x1="0" y1="-104" x2="0" y2="106" stroke="#1a100b" stroke-width="1.8"/>
+                <line x1="27" y1="-104" x2="27" y2="106" stroke="#1a100b" stroke-width="1.8"/>
+                <!-- Top & Bottom Wrought-Iron Cross Straps -->
+                <rect x="-54" y="-76" width="108" height="14" fill="url(#ironTrimGrad)" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="-54" y="64" width="108" height="14" fill="url(#ironTrimGrad)" stroke="#0f172a" stroke-width="1.5"/>
+                <!-- Iron Strap Rivets -->
+                <circle cx="-42" cy="-69" r="2.2" fill="#cbd5e1"/>
+                <circle cx="42" cy="-69" r="2.2" fill="#cbd5e1"/>
+                <circle cx="-42" cy="71" r="2.2" fill="#cbd5e1"/>
+                <circle cx="42" cy="71" r="2.2" fill="#cbd5e1"/>
+                <!-- Center Medallion & Ring Handle -->
+                <circle cx="0" cy="-4" r="22" fill="#111827" stroke="#f59e0b" stroke-width="1.8"/>
+                <circle cx="38" cy="8" r="5" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5"/>
+                <path d="M38 13 A8 8 0 1 0 43 19" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
+              </g>
+            </defs>
+
+            <!-- Vaulted Stone Corridor Backdrop -->
+            <rect width="800" height="420" fill="#0b0f17"/>
+            <rect width="800" height="420" fill="url(#corridorLight2)"/>
+
+            <!-- Stone Wall Masonry -->
+            <g stroke="#161f2e" stroke-width="2" fill="#0f1521" opacity="0.7">
+              <rect x="20" y="20" width="120" height="34" rx="3"/>
+              <rect x="660" y="20" width="120" height="34" rx="3"/>
+              <rect x="340" y="20" width="120" height="34" rx="3"/>
+            </g>
+
+            <!-- Corridor Floor -->
+            <polygon points="0,334 800,334 800,420 0,420" fill="#131924"/>
+            <line x1="0" y1="334" x2="800" y2="334" stroke="#334155" stroke-width="3"/>
+            <line x1="0" y1="368" x2="800" y2="368" stroke="#1e293b" stroke-width="1.5"/>
+
+            <!-- DOOR 1 (Identical Template, Label "1") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Door 1" onclick="handleChoice('stage_2', 0)" onkeydown="if(event.key==='Enter')handleChoice('stage_2', 0)">
+              <g transform="translate(115, 224)">
+                <use href="#unifiedDungeonDoor"/>
+                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">1</text>
+              </g>
+            </g>
+
+            <!-- DOOR 2 (Identical Template, Label "2") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Door 2" onclick="handleChoice('stage_2', 1)" onkeydown="if(event.key==='Enter')handleChoice('stage_2', 1)">
+              <g transform="translate(305, 224)">
+                <use href="#unifiedDungeonDoor"/>
+                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">2</text>
+              </g>
+            </g>
+
+            <!-- DOOR 3 (Identical Template, Label "3") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Door 3" onclick="handleChoice('stage_2', 2)" onkeydown="if(event.key==='Enter')handleChoice('stage_2', 2)">
+              <g transform="translate(495, 224)">
+                <use href="#unifiedDungeonDoor"/>
+                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">3</text>
+              </g>
+            </g>
+
+            <!-- DOOR 4 (Identical Template, Label "4") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Door 4" onclick="handleChoice('stage_2', 3)" onkeydown="if(event.key==='Enter')handleChoice('stage_2', 3)">
+              <g transform="translate(685, 224)">
+                <use href="#unifiedDungeonDoor"/>
+                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">4</text>
+              </g>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 2 OUTCOME (Door 1): The Crime Leader's Room
+           ------------------------------------------------------------------------ */
+        case 'stage_2_door1':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="bossLamp" cx="50%" cy="25%" r="55%">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/>
+                <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.15"/>
+                <stop offset="100%" stop-color="#090b10" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#0d0b10"/>
+            <rect width="800" height="420" fill="url(#bossLamp)"/>
+
+            <!-- Hanging Overhead Shade Lamp -->
+            <line x1="400" y1="0" x2="400" y2="68" stroke="#334155" stroke-width="3"/>
+            <polygon points="355,92 445,92 425,68 375,68" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+
+            <!-- Armed Bodyguard Left -->
+            <g transform="translate(155, 135)">
+              <path d="M20 35 C20 22 65 22 65 35 L72 175 L12 175 Z" fill="#11131a"/>
+              <circle cx="42" cy="18" r="14" fill="#11131a"/>
+              <rect x="55" y="65" width="48" height="9" rx="2" fill="#334155"/>
+            </g>
+
+            <!-- Armed Bodyguard Right -->
+            <g transform="translate(565, 135)">
+              <path d="M20 35 C20 22 65 22 65 35 L72 175 L12 175 Z" fill="#11131a"/>
+              <circle cx="42" cy="18" r="14" fill="#11131a"/>
+              <rect x="-18" y="65" width="48" height="9" rx="2" fill="#334155"/>
+            </g>
+
+            <!-- Crime Leader Seated in High-Backed Chair -->
+            <rect x="342" y="118" width="116" height="145" rx="18" fill="#1f1216" stroke="#7f1d1d" stroke-width="3"/>
+            <circle cx="400" cy="158" r="18" fill="#090a0f"/>
+            <!-- Menacing Eyes -->
+            <ellipse cx="393" cy="156" rx="3.5" ry="1.8" fill="#ef4444"/>
+            <ellipse cx="407" cy="156" rx="3.5" ry="1.8" fill="#ef4444"/>
+            <!-- Broad Shoulders -->
+            <path d="M352 195 C352 178 448 178 448 195 L460 265 L340 265 Z" fill="#090a0f"/>
+            <!-- Glowing Cigar & Smoke -->
+            <rect x="415" y="170" width="22" height="4" rx="1" fill="#78350f"/>
+            <circle cx="438" cy="172" r="3" fill="#ef4444"/>
+            <path d="M440 166 Q448 152 440 138 T446 112" stroke="#94a3b8" stroke-width="2" fill="none" opacity="0.45"/>
+
+            <!-- Massive Mahogany Desk -->
+            <rect x="230" y="255" width="340" height="115" rx="6" fill="#451a03" stroke="#92400e" stroke-width="3"/>
+            <rect x="250" y="275" width="300" height="75" rx="4" fill="#290f02"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 2 OUTCOME (Door 2): The Sniper's Room
+           ------------------------------------------------------------------------ */
+        case 'stage_2_door2':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <rect width="800" height="420" fill="#070a0f"/>
+            <!-- Tactical Crates -->
+            <rect x="450" y="240" width="140" height="130" rx="4" fill="#111827" stroke="#1f2937" stroke-width="3"/>
+            <rect x="560" y="275" width="120" height="95" rx="4" fill="#0f172a" stroke="#1f2937" stroke-width="3"/>
+
+            <!-- Masked Sniper Silhouette Aiming Rifle -->
+            <g transform="translate(465, 130)">
+              <!-- Hooded Head -->
+              <circle cx="95" cy="30" r="18" fill="#0f172a"/>
+              <!-- Tactical Night-Vision Goggle Lens -->
+              <circle cx="84" cy="28" r="6" fill="#ef4444"/>
+              <circle cx="84" cy="28" r="2.5" fill="#fecaca"/>
+              <!-- Torso -->
+              <path d="M65 55 C65 44 125 44 125 55 L140 120 L55 120 Z" fill="#0f172a"/>
+              <!-- Long Sniper Rifle Barrel -->
+              <rect x="-120" y="54" width="215" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+              <!-- Rifle Scope -->
+              <rect x="10" y="42" width="58" height="9" rx="2" fill="#334155"/>
+            </g>
+
+            <!-- Piercing Red Laser Sight Beam Across Room -->
+            <line x1="345" y1="189" x2="40" y2="270" stroke="#ef4444" stroke-width="3" opacity="0.9"/>
+            <line x1="345" y1="189" x2="40" y2="270" stroke="#fca5a5" stroke-width="1"/>
+            <!-- Laser Target Dot -->
+            <circle cx="40" cy="270" r="10" fill="#ef4444" opacity="0.45"/>
+            <circle cx="40" cy="270" r="4" fill="#fef2f2"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 2 OUTCOME (Door 3): The Assassin's Room
+           ------------------------------------------------------------------------ */
+        case 'stage_2_door3':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bladeGleam" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="50%" stop-color="#94a3b8"/>
+                <stop offset="100%" stop-color="#334155"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#06070a"/>
+            <!-- Dramatic Crimson Slash Backdrop -->
+            <polygon points="150,40 690,340 650,380 110,80" fill="#7f1d1d" opacity="0.32"/>
+
+            <!-- Hooded Assassin Lunging Out of Shadows -->
+            <g transform="translate(290, 85)">
+              <!-- Flowing Cloak -->
+              <path d="M55 75 L-25 255 L245 255 L165 75 Z" fill="#0d1017" stroke="#1e293b" stroke-width="2"/>
+              <!-- Deep Hood -->
+              <path d="M75 55 C75 18 145 18 145 55 L155 85 L65 85 Z" fill="#111622"/>
+              <ellipse cx="110" cy="58" rx="24" ry="20" fill="#030407"/>
+              <!-- Glowing Narrow Eyes -->
+              <polygon points="94,55 104,58 95,60" fill="#ef4444"/>
+              <polygon points="126,55 116,58 125,60" fill="#ef4444"/>
+
+              <!-- Left Curved Twin Dagger -->
+              <path d="M50 135 L-35 95 L42 152 Z" fill="url(#bladeGleam)"/>
+              <rect x="44" y="136" width="18" height="7" rx="2" transform="rotate(22 44 136)" fill="#b91c1c"/>
+
+              <!-- Right Curved Twin Dagger -->
+            <path d="M170 135 L255 95 L178 152 Z" fill="url(#bladeGleam)"/>
+            <rect x="158" y="142" width="18" height="7" rx="2" transform="rotate(-22 158 142)" fill="#b91c1c"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 2 OUTCOME (Door 4): The Right Door! Staircase Ascending
+           ------------------------------------------------------------------------ */
+        case 'stage_2_door4':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="stairMoonlight" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#34d399" stop-opacity="0.45"/>
+                <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="#0d1117"/>
+            <!-- Open Doorway Frame -->
+            <rect x="235" y="45" width="330" height="345" rx="10" fill="#070d16" stroke="#10b981" stroke-width="3"/>
+            <rect x="235" y="45" width="330" height="345" fill="url(#stairMoonlight)"/>
+
+            <!-- Ascending Stone Staircase Steps -->
+            <g fill="#1e293b" stroke="#475569" stroke-width="1.5">
+              <rect x="255" y="340" width="290" height="28"/>
+              <rect x="275" y="308" width="250" height="28"/>
+              <rect x="295" y="276" width="210" height="28"/>
+              <rect x="315" y="244" width="170" height="28"/>
+              <rect x="332" y="212" width="136" height="28"/>
+              <rect x="348" y="180" width="104" height="28"/>
+            </g>
+
+            <!-- Upper Mansion Archway Window at Top of Stairs -->
+            <path d="M362 155 L362 105 A38 38 0 0 1 438 105 L438 155 Z" fill="#bae6fd" opacity="0.85"/>
+            <line x1="400" y1="67" x2="400" y2="155" stroke="#1e293b" stroke-width="3"/>
+            <line x1="362" y1="115" x2="438" y2="115" stroke="#1e293b" stroke-width="3"/>
+
+            <!-- Swung-Open Wooden Door Leaf on Left -->
+            <polygon points="235,45 145,20 145,405 235,390" fill="#292524" stroke="#10b981" stroke-width="2"/>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 3: The Two Identical Gothic Mansion Windows
+           ------------------------------------------------------------------------ */
+        case 'stage_3':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="unifiedPaneGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#172554"/>
+                <stop offset="55%" stop-color="#1e40af"/>
+                <stop offset="100%" stop-color="#60a5fa"/>
+              </linearGradient>
+              <linearGradient id="dangerAlert3" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+              </linearGradient>
+
+              <!-- Reusable Unified Gothic Window Template -->
+              <g id="unifiedGothicWindow">
+                <!-- Outer Stone Arch Frame -->
+                <path d="M-86 116 L-86 -36 A86 86 0 0 1 86 -36 L86 116 Z" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+                <!-- Glass Pane Area -->
+                <path d="M-74 106 L-74 -34 A74 74 0 0 1 74 -34 L74 106 Z" fill="url(#unifiedPaneGrad)" stroke="#93c5fd" stroke-width="2"/>
+                <!-- Subtle Diagonal Glass Reflection -->
+                <polygon points="-52,-55 -15,-55 -62,55 -74,55" fill="#ffffff" opacity="0.1"/>
+                <!-- Gothic Mullions & Crossbars -->
+                <line x1="0" y1="-108" x2="0" y2="106" stroke="#1e293b" stroke-width="4.5"/>
+                <line x1="-74" y1="-22" x2="74" y2="-22" stroke="#1e293b" stroke-width="4.5"/>
+                <line x1="-74" y1="42" x2="74" y2="42" stroke="#1e293b" stroke-width="4.5"/>
+                <!-- Stone Window Sill -->
+                <rect x="-96" y="114" width="192" height="14" rx="4" fill="#334155" stroke="#64748b" stroke-width="2"/>
+                <!-- Number Badge Socket -->
+                <circle cx="0" cy="10" r="20" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+              </g>
+            </defs>
+
+            <!-- Gothic Mansion Upper Hallway -->
+            <rect width="800" height="420" fill="#0d1117"/>
+
+            <!-- Wall Wainscoting & Molding -->
+            <rect x="0" y="295" width="800" height="32" fill="#161b26" stroke="#283142" stroke-width="2"/>
+            <!-- Wooden Hallway Floor -->
+            <polygon points="0,327 800,327 800,420 0,420" fill="#17141d"/>
+            <g stroke="#241f2e" stroke-width="1.5" opacity="0.7">
+              <line x1="0" y1="358" x2="800" y2="358"/>
+              <line x1="0" y1="392" x2="800" y2="392"/>
+            </g>
+
+            <!-- Crimson Danger Glow from Approaching Criminals -->
+            <rect x="0" y="305" width="800" height="115" fill="url(#dangerAlert3)"/>
+
+            <!-- WINDOW 1 (Identical Template, Label "1") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Window 1" onclick="handleChoice('stage_3', 0)" onkeydown="if(event.key==='Enter')handleChoice('stage_3', 0)">
+              <g transform="translate(260, 182)">
+                <use href="#unifiedGothicWindow"/>
+                <text x="0" y="16" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">1</text>
+              </g>
+            </g>
+
+            <!-- WINDOW 2 (Identical Template, Label "2") -->
+            <g class="svg-interactive" tabindex="0" role="button" aria-label="Window 2" onclick="handleChoice('stage_3', 1)" onkeydown="if(event.key==='Enter')handleChoice('stage_3', 1)">
+              <g transform="translate(540, 182)">
+                <use href="#unifiedGothicWindow"/>
+                <text x="0" y="16" text-anchor="middle" fill="#fbbf24" font-size="18" font-weight="800">2</text>
+              </g>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 3 OUTCOME (Window 1): Escaped & Returned Home! (YOU WIN)
+           ------------------------------------------------------------------------ */
+        case 'stage_3_win':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="winSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#091326"/>
+                <stop offset="65%" stop-color="#1e3a8a"/>
+                <stop offset="100%" stop-color="#065f46"/>
+              </linearGradient>
+              <radialGradient id="homeWarmth" cx="50%" cy="65%" r="48%">
+                <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.5"/>
+                <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Starry Night Sky & Lush Meadow -->
+            <rect width="800" height="420" fill="url(#winSky)"/>
+            <circle cx="140" cy="70" r="24" fill="#fef9c3"/>
+            <circle cx="290" cy="50" r="2" fill="#fff"/>
+            <circle cx="480" cy="40" r="2.2" fill="#fef08a"/>
+            <circle cx="670" cy="65" r="2" fill="#fff"/>
+
+            <!-- Rolling Green Hills -->
+            <path d="M0 300 Q220 255 460 295 T800 280 L800 420 L0 420 Z" fill="#064e3b"/>
+            <ellipse cx="475" cy="260" rx="230" ry="150" fill="url(#homeWarmth)"/>
+
+            <!-- Cozy Welcoming Home (Right-Center) -->
+            <g transform="translate(365, 130)">
+              <!-- Chimney & Cozy Smoke -->
+              <rect x="155" y="15" width="24" height="48" fill="#7c2d12"/>
+              <path d="M167 10 Q178 -6 165 -20 T175 -45" stroke="#e2e8f0" stroke-width="3" fill="none" opacity="0.5"/>
+              <!-- House Body -->
+              <rect x="25" y="75" width="180" height="115" rx="6" fill="#fef3c7" stroke="#92400e" stroke-width="3"/>
+              <!-- Pitched Roof -->
+              <polygon points="10,78 115,15 220,78" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3"/>
+              <!-- Warm Glowing Windows -->
+              <rect x="46" y="102" width="36" height="36" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="2.5"/>
+              <rect x="148" y="102" width="36" height="36" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="2.5"/>
+              <!-- Welcoming Front Door -->
+              <rect x="98" y="122" width="34" height="68" rx="4" fill="#92400e" stroke="#451a03" stroke-width="2.5"/>
+              <circle cx="124" cy="158" r="3" fill="#fde047"/>
+            </g>
+
+            <!-- Garden Pathway -->
+            <path d="M480 320 Q435 365 360 420 L425 420 Q485 370 510 320 Z" fill="#d97706" opacity="0.65"/>
+
+            <!-- Joyful Hero Celebrating Safely Home -->
+            <g transform="translate(275, 232)">
+              <ellipse cx="22" cy="95" rx="30" ry="6" fill="#022c22" opacity="0.7"/>
+              <path d="M14 52 L8 92 L16 92 L22 58" fill="#1e293b"/>
+              <path d="M28 52 L36 92 L28 92 L22 58" fill="#1e293b"/>
+              <path d="M10 22 C10 15 34 15 34 22 L36 56 L8 56 Z" fill="#2563eb"/>
+              <!-- Arms Raised in Victory -->
+              <path d="M10 24 L-8 2" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+              <path d="M34 24 L52 2" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="22" cy="10" r="8.5" fill="#fbbf24"/>
+            </g>
+          </svg>`;
+
+        /* ------------------------------------------------------------------------
+           STAGE 3 OUTCOME (Window 2): High Cliffside Fall! (GAME OVER)
+           ------------------------------------------------------------------------ */
+        case 'stage_3_lose':
+          return `
+          <svg viewBox="0 0 800 420" class="w-full h-full object-cover scene-enter" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ravineSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#090d16"/>
+                <stop offset="65%" stop-color="#1e1b2e"/>
+                <stop offset="100%" stop-color="#450a0a"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="800" height="420" fill="url(#ravineSky)"/>
+
+            <!-- Sheer Mansion Tower Wall & Jagged Cliff (Left) -->
+            <polygon points="0,0 245,0 215,240 295,420 0,420" fill="#111622" stroke="#1e293b" stroke-width="3"/>
+            <!-- High Window Hero Jumped From -->
+            <path d="M140 85 L140 42 A28 28 0 0 1 196 42 L196 85 Z" fill="#60a5fa" opacity="0.65"/>
+
+            <!-- Jagged Ravine Rocks Far Below -->
+            <polygon points="240,420 330,340 410,395 510,320 620,390 730,335 800,420" fill="#090a0f" stroke="#ef4444" stroke-width="2"/>
+
+            <!-- Falling Hero Silhouette -->
+            <g transform="translate(365, 195) rotate(32)">
+              <circle cx="24" cy="12" r="8.5" fill="#fbbf24"/>
+              <path d="M12 24 L36 24 L32 56 L16 56 Z" fill="#2563eb"/>
+              <path d="M12 26 L-6 10" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M36 26 L54 10" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M18 56 L10 82" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M30 56 L42 80" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Wind Rush Lines -->
+            <line x1="330" y1="120" x2="345" y2="180" stroke="#94a3b8" stroke-width="2" opacity="0.45"/>
+            <line x1="435" y1="135" x2="450" y2="195" stroke="#94a3b8" stroke-width="2" opacity="0.45"/>
+          </svg>`;
+
+        default:
+          return '';
+      }
+    }
+
+    /* ============================================================================
+       3. ATMOSPHERIC PARTICLE & LIGHTING CANVAS ENGINE
+       ============================================================================ */
+    const canvas = document.getElementById('ambientCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let currentParticleTheme = 'amber'; // 'amber' | 'danger' | 'victory' | 'moon'
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function initParticles(theme) {
+      currentParticleTheme = theme;
+      particles = [];
+      const count = theme === 'victory' ? 48 : 28;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * (canvas.width || 800),
+          y: Math.random() * (canvas.height || 420),
+          r: Math.random() * 2.4 + 0.8,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: theme === 'victory' ? -(Math.random() * 0.8 + 0.3) : (Math.random() - 0.5) * 0.35,
+          alpha: Math.random() * 0.65 + 0.2,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function animateCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let color = '245, 158, 11'; // Warm torch amber
+      if (currentParticleTheme === 'danger') color = '239, 68, 68';
+      else if (currentParticleTheme === 'victory') color = '253, 224, 71';
+      else if (currentParticleTheme === 'moon') color = '147, 197, 253';
+
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.phase += 0.03;
+
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+
+        const twinkle = Math.max(0.1, p.alpha + Math.sin(p.phase) * 0.25);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${color}, ${twinkle})`;
+        ctx.fill();
+      });
+
+      requestAnimationFrame(animateCanvas);
+    }
+
+    /* ============================================================================
+       4. COMPLETE BILINGUAL NARRATIVE & BRANCHING GAME DATA
+       ============================================================================ */
+    const STORY_DATA = {
+      intro_1: {
+        stageKey: 'prologue',
+        step: '1 / 3',
+        theme: 'moon',
+        interactive: false,
+        heading: { en: 'Prologue — A Peaceful Evening', ar: 'المقدمة — أمسية هادئة' },
+        text: {
+          en: 'Imagine yourself walking alone in safety...',
+          ar: 'تخيل نفسك تمشي وحيداً في أمان تام...'
+        },
+        choices: [
+          {
+            label: { en: 'Continue', ar: 'متابعة' },
+            icon: '🚶‍♂️',
+            style: 'primary',
+            next: 'intro_2',
+            sfx: 'click'
+          }
+        ]
+      },
+      intro_2: {
+        stageKey: 'prologue',
+        step: '2 / 3',
+        theme: 'danger',
+        interactive: false,
+        heading: { en: 'Prologue — Sudden Ambush!', ar: 'المقدمة — كمين مفاجئ!' },
+        text: {
+          en: 'Oops! A group of criminals are kidnapping you!',
+          ar: 'يا إلهي! مجموعة من المجرمين يقومون باختطافك!'
+        },
+        choices: [
+          {
+            label: { en: 'Continue', ar: 'متابعة' },
+            icon: '😱',
+            style: 'danger',
+            next: 'intro_3',
+            sfx: 'suspense'
+          }
+        ]
+      },
+      intro_3: {
+        stageKey: 'prologue',
+        step: '3 / 3',
+        theme: 'amber',
+        interactive: false,
+        heading: { en: 'Prologue — Locked Underground', ar: 'المقدمة — محتجز تحت الأرض' },
+        text: {
+          en: "Luckily for you, the criminals didn't kill you; instead, they took you to an underground room in a massive house.",
+          ar: 'لحسن حظك، لم يقتلك المجرمون؛ بدلاً من ذلك، أخذوك إلى غرفة تحت الأرض في منزل ضخم.'
+        },
+        choices: [
+          {
+            label: { en: 'Start Playing', ar: 'ابدأ اللعب' },
+            icon: '🗝️',
+            style: 'emerald',
+            next: 'stage_1',
+            sfx: 'click'
+          }
+        ]
+      },
+      stage_1: {
+        stageKey: 'stage1',
+        step: 'Stage 1',
+        theme: 'amber',
+        interactive: true,
+        heading: { en: 'Stage 1 — Escape the Underground Room', ar: 'المرحلة الأولى — الهروب من الغرفة' },
+        text: {
+          en: 'You are lucky again. You overheard one of the criminals say that the key to the door is hidden beneath one of the floor tiles; however, there are three tiles of different colors before you. But beware! There are things other than the key. Be careful as you choose; so, what tile will you choose?',
+          ar: 'أنت محظوظ مرة أخرى! سمعت أحد المجرمين يقول إن مفتاح الباب مخبأ تحت إحدى بلاطات الأرضية؛ أمامك ثلاث بلاطات بألوان مختلفة. لكن احذر! هناك أشياء أخرى غير المفتاح. كن حذراً في اختيارك؛ أي بلاطة ستختار؟'
+        },
+        choices: [
+          {
+            label: { en: 'Floor Tile 1 (Sapphire)', ar: 'البلاطة 1 (الياقوتية)' },
+            icon: '🟦',
+            style: 'blue',
+            next: 'stage_1_win',
+            sfx: 'key',
+            unlockKey: true,
+            pathTag: { en: 'Tile 1 🔑', ar: 'البلاطة 1 🔑' }
+          },
+          {
+            label: { en: 'Floor Tile 2 (Emerald)', ar: 'البلاطة 2 (الزمردية)' },
+            icon: '🟩',
+            style: 'emerald',
+            next: 'stage_1_snake',
+            sfx: 'snake',
+            pathTag: { en: 'Tile 2 🐍', ar: 'البلاطة 2 🐍' }
+          },
+          {
+            label: { en: 'Floor Tile 3 (Crimson)', ar: 'البلاطة 3 (القرمزية)' },
+            icon: '🟥',
+            style: 'danger',
+            next: 'stage_1_hole',
+            sfx: 'gameover',
+            pathTag: { en: 'Tile 3 🕳️', ar: 'البلاطة 3 🕳️' }
+          }
+        ]
+      },
+      stage_1_win: {
+        stageKey: 'stage1',
+        step: 'Stage 1 Cleared',
+        theme: 'victory',
+        interactive: false,
+        heading: { en: 'Key Discovered!', ar: 'تم العثور على المفتاح!' },
+        text: {
+          en: "You found the key! Well done! Let's move on to the next stage...",
+          ar: 'لقد وجدت المفتاح! أحسنت صنعاً! لننتقل إلى المرحلة التالية...'
+        },
+        choices: [
+          {
+            label: { en: 'Unlock Door & Enter Corridor', ar: 'افتح الباب وانتقل للممر' },
+            icon: '🔑',
+            style: 'emerald',
+            next: 'stage_2',
+            sfx: 'door'
+          }
+        ]
+      },
+      stage_1_snake: {
+        stageKey: 'stage1',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'Fatal Bite!', ar: 'لدغة قاتلة!' },
+        text: {
+          en: 'Oops! You grabbed a venomous snake!',
+          ar: 'يا للأسف! لقد أمسكت بأفعى سامة!'
+        },
+        choices: []
+      },
+      stage_1_hole: {
+        stageKey: 'stage1',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'Abyssal Fall!', ar: 'سقوط في الهاوية!' },
+        text: {
+          en: 'Oops! You fell into a very deep hole!',
+          ar: 'يا للأسف! لقد سقطت في حفرة عميقة جداً!'
+        },
+        choices: []
+      },
+      stage_2: {
+        stageKey: 'stage2',
+        step: 'Stage 2',
+        theme: 'amber',
+        interactive: true,
+        heading: { en: 'Stage 2 — The Four Underground Doors', ar: 'المرحلة الثانية — الأبواب الأربعة' },
+        text: {
+          en: 'You are now trying to get out from underground, but there is a problem: in front of you are four doors. Which door will you choose?',
+          ar: 'أنت تحاول الآن الخروج من تحت الأرض، ولكن هناك مشكلة: أمامك أربعة أبواب. أي باب ستختار؟'
+        },
+        choices: [
+          {
+            label: { en: 'Door 1 (Ornate)', ar: 'الباب 1 (المزخرف)' },
+            icon: '🚪',
+            style: 'neutral',
+            next: 'stage_2_door1',
+            sfx: 'gameover',
+            pathTag: { en: 'Door 1 🥷', ar: 'الباب 1 🥷' }
+          },
+          {
+            label: { en: 'Door 2 (Reinforced)', ar: 'الباب 2 (المصفح)' },
+            icon: '🚪',
+            style: 'neutral',
+            next: 'stage_2_door2',
+            sfx: 'gameover',
+            pathTag: { en: 'Door 2 🎯', ar: 'الباب 2 🎯' }
+          },
+          {
+            label: { en: 'Door 3 (Shadowy)', ar: 'الباب 3 (المظلم)' },
+            icon: '🚪',
+            style: 'neutral',
+            next: 'stage_2_door3',
+            sfx: 'gameover',
+            pathTag: { en: 'Door 3 🗡️', ar: 'الباب 3 🗡️' }
+          },
+          {
+            label: { en: 'Door 4 (Weathered)', ar: 'الباب 4 (الخشبي)' },
+            icon: '🚪',
+            style: 'neutral',
+            next: 'stage_2_door4',
+            sfx: 'door',
+            pathTag: { en: 'Door 4 ✅', ar: 'الباب 4 ✅' }
+          }
+        ]
+      },
+      stage_2_door1: {
+        stageKey: 'stage2',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'Wrong Room!', ar: 'الغرفة الخاطئة!' },
+        text: {
+          en: "Oops! You have entered the leader's room!",
+          ar: 'يا للأسف! لقد دخلت غرفة زعيم العصابة!'
+        },
+        choices: []
+      },
+      stage_2_door2: {
+        stageKey: 'stage2',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'In the Crosshairs!', ar: 'في مرمى القناص!' },
+        text: {
+          en: "Oops! You entered the sniper's room!",
+          ar: 'يا للأسف! لقد دخلت غرفة القناص!'
+        },
+        choices: []
+      },
+      stage_2_door3: {
+        stageKey: 'stage2',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'Ambushed in the Dark!', ar: 'كمين في الظلام!' },
+        text: {
+          en: "Oops! You entered the assassin's room!",
+          ar: 'يا للأسف! لقد دخلت غرفة السفاح!'
+        },
+        choices: []
+      },
+      stage_2_door4: {
+        stageKey: 'stage2',
+        step: 'Stage 2 Cleared',
+        theme: 'emerald',
+        interactive: false,
+        heading: { en: 'Path to the Upper Mansion!', ar: 'الطريق إلى الطابق العلوي!' },
+        text: {
+          en: 'Very good! You have come to the right door.',
+          ar: 'ممتاز جداً! لقد وصلت إلى الباب الصحيح.'
+        },
+        choices: [
+          {
+            label: { en: 'Climb the Staircase', ar: 'اصعد الدرج للأعلى' },
+            icon: '🪜',
+            style: 'emerald',
+            next: 'stage_3',
+            sfx: 'suspense'
+          }
+        ]
+      },
+      stage_3: {
+        stageKey: 'stage3',
+        step: 'Final Stage',
+        theme: 'moon',
+        interactive: true,
+        heading: { en: 'Stage 3 — Escape the Mansion!', ar: 'المرحلة الثالثة — الهروب من المنزل!' },
+        text: {
+          en: 'You are now trying to get out from the house, but there is a problem: the criminals have learned that you escaped from the room! However, you have a chance to get out: you can exit through the window. But before you lie two windows: either you escape and win, or you lose and die.',
+          ar: 'أنت تحاول الآن الخروج من المنزل، ولكن هناك مشكلة: لقد علم المجرمون أنك هربت من الغرفة! ومع ذلك، لديك فرصة للخروج: يمكنك الخروج من النافذة. ولكن أمامك نافذتان: إما أن تهرب وتفوز، أو تخسر وتموت.'
+        },
+        choices: [
+          {
+            label: { en: 'Window 1 (Left Arch)', ar: 'النافذة 1 (اليسرى)' },
+            icon: '🪟',
+            style: 'blue',
+            next: 'stage_3_win',
+            sfx: 'win',
+            pathTag: { en: 'Window 1 🏠', ar: 'النافذة 1 🏠' }
+          },
+          {
+            label: { en: 'Window 2 (Right Arch)', ar: 'النافذة 2 (اليمنى)' },
+            icon: '🪟',
+            style: 'blue',
+            next: 'stage_3_lose',
+            sfx: 'gameover',
+            pathTag: { en: 'Window 2 ☠️', ar: 'النافذة 2 ☠️' }
+          }
+        ]
+      },
+      stage_3_win: {
+        stageKey: 'stage3',
+        step: 'Victory!',
+        theme: 'victory',
+        ending: 'win',
+        heading: { en: 'Freedom Achieved!', ar: 'تم الهروب بنجاح!' },
+        text: {
+          en: 'Good luck! You escaped and returned to your home!',
+          ar: 'حظ سعيد! لقد هربت وعدت إلى منزلك سالماً!'
+        },
+        choices: []
+      },
+      stage_3_lose: {
+        stageKey: 'stage3',
+        step: 'Game Over',
+        theme: 'danger',
+        ending: 'lose',
+        heading: { en: 'Fatal Plunge!', ar: 'سقوط مميت!' },
+        text: {
+          en: 'Oops! You have fallen out, and now you are dead.',
+          ar: 'يا للأسف! لقد سقطت من الأعلى، والآن لقيت حتفك.'
+        },
+        choices: []
+      }
+    };
+
+    const UI_STRINGS = {
+      en: {
+        title: 'The Underground Escape',
+        subtitle: 'Interactive Escape Adventure',
+        langBtn: 'العربية',
+        stages: {
+          prologue: 'Prologue',
+          stage1: 'Stage 1 / 3',
+          stage2: 'Stage 2 / 3',
+          stage3: 'Stage 3 / 3'
+        },
+        noKey: 'No Key',
+        hasKey: 'Golden Key',
+        interactiveHint: 'Click directly on the illustrated scene objects or select an option below',
+        gameOver: 'GAME OVER',
+        youWin: 'YOU WIN!',
+        playAgain: 'Play Again',
+        yourPath: 'Your Path:',
+        footerHint: 'Tip: Press keys 1–4 or Enter on desktop, or tap any illustrated tile, door, or window directly.'
+      },
+      ar: {
+        title: 'الهروب من تحت الأرض',
+        subtitle: 'مغامرة هروب تفاعلية مصورة',
+        langBtn: 'English',
+        stages: {
+          prologue: 'المقدمة',
+          stage1: 'المرحلة ١ / ٣',
+          stage2: 'المرحلة ٢ / ٣',
+          stage3: 'المرحلة ٣ / ٣'
+        },
+        noKey: 'لا يوجد مفتاح',
+        hasKey: 'المفتاح الذهبي',
+        interactiveHint: 'اضغط مباشرة على العناصر المرسومة في المشهد أو اختر من الأزرار بالأسفل',
+        gameOver: 'انتهت اللعبة',
+        youWin: 'لقد فزت!',
+        playAgain: 'العب مرة أخرى',
+        yourPath: 'مسار اختياراتك:',
+        footerHint: 'تلميح: يمكنك استخدام الأرقام 1–4 أو زر Enter على لوحة المفاتيح، أو النقر مباشرة على الرسم.'
+      }
+    };
+
+    /* ============================================================================
+       5. GAME STATE & RENDERING CONTROLLER
+       ============================================================================ */
+    let currentLang = 'en';
+    let currentSceneId = 'intro_1';
+    let hasGoldenKey = false;
+    let choiceHistory = [];
+
+    function renderScene() {
+      const scene = STORY_DATA[currentSceneId];
+      const ui = UI_STRINGS[currentLang];
+
+      // Update HTML dir & lang
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+
+      // Update Top HUD
+      document.getElementById('hudTitle').textContent = ui.title;
+      document.getElementById('hudSubtitle').textContent = ui.subtitle;
+      document.getElementById('langToggleBtn').textContent = ui.langBtn;
+      document.getElementById('stageLabel').textContent = ui.stages[scene.stageKey];
+      document.getElementById('footerHint').textContent = ui.footerHint;
+
+      // Update Inventory Key Slot
+      const invSlot = document.getElementById('inventorySlot');
+      const invIcon = document.getElementById('inventoryIcon');
+      const invText = document.getElementById('inventoryText');
+      if (hasGoldenKey) {
+        invSlot.className = 'px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/60 text-xs font-bold flex items-center gap-1.5 transition-all duration-300 text-amber-300 shadow-sm shadow-amber-500/20';
+        invIcon.className = 'w-3.5 h-3.5 text-amber-400';
+        invText.textContent = ui.hasKey;
+      } else {
+        invSlot.className = 'px-2.5 py-1 rounded-lg bg-[#0d1117] border border-[#30363d] text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 text-slate-500';
+        invIcon.className = 'w-3.5 h-3.5 text-slate-600';
+        invText.textContent = ui.noKey;
+      }
+
+      // Render SVG Scene
+      document.getElementById('svgSceneContainer').innerHTML = getSceneSVG(currentSceneId, currentLang);
+
+      // Update Canvas Particles
+      initParticles(scene.theme || 'amber');
+
+      // Update Interactive Hint Pill
+      const hintEl = document.getElementById('interactiveHint');
+      if (scene.interactive) {
+        hintEl.classList.remove('hidden');
+        document.getElementById('interactiveHintText').textContent = ui.interactiveHint;
+      } else {
+        hintEl.classList.add('hidden');
+      }
+
+      // Update Scene Frame Borders & Ending Banner
+      const sceneCard = document.getElementById('sceneCard');
+      const endingBanner = document.getElementById('endingBanner');
+      const endingBadge = document.getElementById('endingBadge');
+      const endingTitle = document.getElementById('endingBannerTitle');
+
+      sceneCard.classList.remove('danger-frame', 'victory-frame', 'border-red-500/60', 'border-emerald-500/60');
+      endingBanner.classList.add('hidden');
+
+      if (scene.ending === 'lose') {
+        sceneCard.classList.add('danger-frame', 'border-red-500/60');
+        endingBanner.classList.remove('hidden');
+        endingBadge.className = 'px-6 py-2.5 rounded-xl border-2 border-red-500 bg-red-950/85 text-red-400 backdrop-blur-md shadow-2xl';
+        endingTitle.textContent = ui.gameOver;
+      } else if (scene.ending === 'win') {
+        sceneCard.classList.add('victory-frame', 'border-emerald-500/60');
+        endingBanner.classList.remove('hidden');
+        endingBadge.className = 'px-6 py-2.5 rounded-xl border-2 border-emerald-400 bg-emerald-950/85 text-emerald-300 backdrop-blur-md shadow-2xl';
+        endingTitle.textContent = ui.youWin;
+      }
+
+      // Update Narrative Texts
+      document.getElementById('sceneHeading').textContent = scene.heading[currentLang];
+      document.getElementById('stepCounter').textContent = scene.step;
+      document.getElementById('narrativeText').textContent = scene.text[currentLang];
+
+      // Path Summary on Endings
+      const pathBox = document.getElementById('pathSummaryBox');
+      const pathChips = document.getElementById('pathChips');
+      if (scene.ending && choiceHistory.length > 0) {
+        pathBox.classList.remove('hidden');
+        document.getElementById('pathSummaryLabel').textContent = ui.yourPath;
+        pathChips.innerHTML = choiceHistory
+          .map(
+            (item, idx) => `
+            <span class="px-2.5 py-1 rounded-md bg-[#161b22] border border-[#30363d] text-slate-200 font-semibold">
+              ${item[currentLang]}
+            </span>
+            ${idx < choiceHistory.length - 1 ? '<span class="text-slate-500">→</span>' : ''}
+          `
+          )
+          .join('');
+      } else {
+        pathBox.classList.add('hidden');
+      }
+
+      // Render Action / Choice Buttons
+      const choicesContainer = document.getElementById('choicesContainer');
+      choicesContainer.innerHTML = '';
+
+      if (scene.ending) {
+        choicesContainer.className = 'grid grid-cols-1 pt-1';
+        const btn = document.createElement('button');
+        btn.className =
+          'choice-btn w-full py-3.5 px-5 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 cursor-pointer shadow-lg ' +
+          (scene.ending === 'win'
+            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border border-emerald-400/50'
+            : 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white border border-amber-400/50');
+        btn.innerHTML = `<span>🔄</span><span>${ui.playAgain}</span>`;
+        btn.onclick = restartGame;
+        choicesContainer.appendChild(btn);
+      } else {
+        // Adjust grid columns dynamically based on number of choices
+        const count = scene.choices.length;
+        if (count === 1) choicesContainer.className = 'grid grid-cols-1 pt-1';
+        else if (count === 3) choicesContainer.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1';
+        else choicesContainer.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1';
+
+        scene.choices.forEach((choice, index) => {
+          const btn = document.createElement('button');
+          let styleClasses =
+            'bg-[#0d1117] hover:bg-slate-800/90 text-slate-100 border border-[#30363d] hover:border-amber-400/60';
+
+          if (choice.style === 'primary') {
+            styleClasses =
+              'bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-extrabold border border-amber-300/60';
+          } else if (choice.style === 'emerald') {
+            styleClasses =
+              'bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-bold border border-emerald-300/50';
+          } else if (choice.style === 'danger') {
+            styleClasses =
+              'bg-[#0d1117] hover:bg-red-950/50 text-slate-100 border border-[#30363d] hover:border-red-400/60';
+          } else if (choice.style === 'blue') {
+            styleClasses =
+              'bg-[#0d1117] hover:bg-blue-950/50 text-slate-100 border border-[#30363d] hover:border-blue-400/60';
+          }
+
+          btn.className = `choice-btn py-3 px-4 rounded-xl text-sm sm:text-base font-semibold flex items-center justify-between gap-3 cursor-pointer shadow-md ${styleClasses}`;
+          btn.innerHTML = `
+            <span class="flex items-center gap-2.5">
+              <span class="text-lg">${choice.icon}</span>
+              <span>${choice.label[currentLang]}</span>
+            </span>
+            <kbd class="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono rounded bg-black/30 text-current opacity-75">
+              ${count === 1 ? 'Enter' : index + 1}
+            </kbd>
+          `;
+          btn.onclick = () => handleChoice(currentSceneId, index);
+          choicesContainer.appendChild(btn);
+        });
+      }
+    }
+
+    function handleChoice(sceneId, choiceIndex) {
+      if (sceneId !== currentSceneId) return;
+      const scene = STORY_DATA[sceneId];
+      const choice = scene.choices[choiceIndex];
+      if (!choice) return;
+
+      // Play appropriate synthesized sound
+      switch (choice.sfx) {
+        case 'suspense':
+          sound.playSuspense();
+          break;
+        case 'key':
+          sound.playKeyChime();
+          break;
+        case 'door':
+          sound.playDoorCreak();
+          break;
+        case 'snake':
+          sound.playSnakeHiss();
+          break;
+        case 'gameover':
+          sound.playGameOver();
+          break;
+        case 'win':
+          sound.playWin();
+          break;
+        default:
+          sound.playClick();
+      }
+
+      if (choice.unlockKey) {
+        hasGoldenKey = true;
+      }
+
+      if (choice.pathTag) {
+        choiceHistory.push(choice.pathTag);
+      }
+
+      currentSceneId = choice.next;
+      renderScene();
+    }
+
+    function restartGame() {
+      sound.playClick();
+      currentSceneId = 'intro_1';
+      hasGoldenKey = false;
+      choiceHistory = [];
+      renderScene();
+    }
+
+    function toggleLanguage() {
+      sound.playClick();
+      currentLang = currentLang === 'en' ? 'ar' : 'en';
+      renderScene();
+    }
+
+    function toggleSound() {
+      const isMuted = sound.toggleMute();
+      document.getElementById('soundOnIcon').classList.toggle('hidden', isMuted);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', !isMuted);
+      if (!isMuted) sound.playClick();
+    }
+
+    // Keyboard Shortcuts Support (1-4, Enter, Space)
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+      const scene = STORY_DATA[currentSceneId];
+      if (!scene) return;
+
+      if (scene.ending && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        restartGame();
+        return;
+      }
+
+      if (scene.choices.length === 1 && (e.key === 'Enter' || e.key === ' ' || e.key === '1')) {
+        e.preventDefault();
+        handleChoice(currentSceneId, 0);
+        return;
+      }
+
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= scene.choices.length) {
+        e.preventDefault();
+        handleChoice(currentSceneId, num - 1);
+      }
+    });
+
+    // Initialize on Window Load
+    window.onload = function () {
+      resizeCanvas();
+      initParticles('moon');
+      animateCanvas();
+      renderScene();
+    };
+  </script>
+</body>
+</html>

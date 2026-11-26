@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rock, Paper, Scissors Arena — حلبة حجر ورقة مقص</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --arena-bg: #070b14;
+      --panel-bg: #101726;
+      --panel-border: rgba(148, 163, 184, 0.16);
+      --accent-cyan: #22d3ee;
+      --accent-amber: #fbbf24;
+      --accent-emerald: #34d399;
+      --accent-rose: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--arena-bg);
+      color: #f8fafc;
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-image:
+        radial-gradient(circle at 20% 15%, rgba(34, 211, 238, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 80% 18%, rgba(251, 113, 133, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 50% 85%, rgba(251, 191, 36, 0.08) 0%, transparent 55%);
+      overflow-x: hidden;
+    }
+
+    html[dir="ltr"] body {
+      font-family: 'Inter', 'Cairo', sans-serif;
+    }
+
+    .font-arena {
+      font-family: 'Chakra Petch', 'Cairo', sans-serif;
+    }
+
+    /* Subtle arena grid overlay */
+    .arena-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Throw / Pump animation during 3-2-1 countdown */
+    @keyframes handPumpLeft {
+      0%, 100% { transform: translateY(0px) rotate(-6deg) scale(1); }
+      50% { transform: translateY(-20px) rotate(10deg) scale(1.05); }
+    }
+
+    @keyframes handPumpRight {
+      0%, 100% { transform: translateY(0px) rotate(6deg) scale(1); }
+      50% { transform: translateY(-20px) rotate(-10deg) scale(1.05); }
+    }
+
+    .animate-pump-left {
+      animation: handPumpLeft 0.42s ease-in-out infinite;
+    }
+
+    .animate-pump-right {
+      animation: handPumpRight 0.42s ease-in-out infinite;
+    }
+
+    /* Reveal pop animation */
+    @keyframes revealPop {
+      0% { transform: scale(0.72) translateY(10px); opacity: 0.3; }
+      65% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .animate-reveal {
+      animation: revealPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Clash impact flash */
+    @keyframes clashBurst {
+      0% { transform: scale(0.3); opacity: 0.95; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+
+    .clash-ring {
+      animation: clashBurst 0.55s ease-out forwards;
+    }
+
+    /* Winner glow */
+    .winner-glow {
+      filter: drop-shadow(0 0 22px rgba(52, 211, 153, 0.65));
+    }
+
+    .loser-dim {
+      opacity: 0.62;
+      filter: grayscale(0.35);
+    }
+
+    /* Choice card hover & active states */
+    .gesture-card {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .gesture-card:hover:not(:disabled) {
+      transform: translateY(-5px);
+      box-shadow: 0 14px 28px -8px rgba(34, 211, 238, 0.22);
+    }
+
+    .gesture-card:active:not(:disabled) {
+      transform: translateY(-1px) scale(0.985);
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- TOP NAVIGATION & HUD BAR -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0b101b]/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-amber-400/15 to-rose-400/20 border border-cyan-400/35 flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5" />
+            <path d="M13 19l6-6" />
+            <path d="M16 16l4 4" />
+            <path d="M19 21l2-2" />
+            <path d="M14.5 6.5L18 3h3v3l-3.5 3.5" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="gameTitle" class="font-arena text-base sm:text-xl font-bold tracking-wide text-white leading-tight">
+            حلبة حجر ورقة مقص
+          </h1>
+          <p id="gameSubtitle" class="text-[11px] sm:text-xs text-slate-400">
+            Rock, Paper, Scissors Arena
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Toggle & Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Endless / Best of 5 Mode Switcher -->
+        <div class="flex items-center rounded-xl bg-[#101726] p-1 border border-slate-700/70 text-xs font-bold">
+          <button id="modeEndlessBtn" type="button" onclick="setGameMode('endless')" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 transition cursor-pointer">
+            مفتوح
+          </button>
+          <button id="modeBo5Btn" type="button" onclick="setGameMode('bo5')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition cursor-pointer">
+            من 5
+          </button>
+        </div>
+
+        <!-- Rules Modal Button -->
+        <button id="rulesBtn" type="button" onclick="openRulesModal()" class="px-3 py-1.5 rounded-xl bg-[#101726] hover:bg-slate-800 border border-slate-700/80 hover:border-amber-400/50 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span id="rulesBtnText">القواعد</span>
+        </button>
+
+        <!-- Language Toggle (AR / EN) -->
+        <button id="langBtn" type="button" onclick="toggleLanguage()" class="px-3 py-1.5 rounded-xl bg-[#101726] hover:bg-slate-800 border border-slate-700/80 hover:border-cyan-400/50 text-xs font-extrabold text-cyan-300 transition cursor-pointer">
+          English
+        </button>
+
+        <!-- Sound Mute/Unmute Button -->
+        <button id="soundBtn" type="button" onclick="toggleSound()" class="p-2 rounded-xl bg-[#101726] hover:bg-slate-800 border border-slate-700/80 text-slate-200 hover:text-emerald-300 transition cursor-pointer" aria-label="Toggle Sound">
+          <svg id="soundOnSvg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="soundOffSvg" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN ARENA CONTENT -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-5">
+
+    <!-- SCOREBOARD / HUD STRIP -->
+    <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+      <!-- Player Score -->
+      <div id="playerHudCard" class="rounded-2xl bg-[#101726]/95 border border-cyan-500/30 p-3 sm:p-4 flex items-center justify-between shadow-lg transition-all">
+        <div>
+          <p id="playerLabel" class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan-300">أنت (اللاعب)</p>
+          <p id="playerScore" class="font-arena text-2xl sm:text-4xl font-bold text-white mt-0.5">0</p>
+        </div>
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Ties & Rounds Counter -->
+      <div class="rounded-2xl bg-[#101726]/95 border border-slate-700/70 p-3 sm:p-4 flex flex-col items-center justify-center text-center shadow-lg">
+        <span id="roundLabel" class="text-[11px] sm:text-xs font-bold text-amber-300 uppercase tracking-wider">الجولة 1</span>
+        <div class="flex items-center gap-3 mt-1 text-xs sm:text-sm text-slate-300 font-semibold">
+          <span><span id="tiesLabel">التعادلات</span>: <strong id="tiesCount" class="text-amber-300 font-arena">0</strong></span>
+          <span class="text-slate-600">|</span>
+          <span><span id="playedLabel">المكتملة</span>: <strong id="roundsCount" class="text-white font-arena">0</strong></span>
+        </div>
+        <div id="seriesTargetBadge" class="hidden mt-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 font-bold">
+          أول من يصل إلى 3 نقاط يفوز!
+        </div>
+      </div>
+
+      <!-- Computer Score -->
+      <div id="cpuHudCard" class="rounded-2xl bg-[#101726]/95 border border-rose-500/30 p-3 sm:p-4 flex items-center justify-between shadow-lg transition-all">
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-300">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="12" rx="2" />
+            <path d="M7 20h10" />
+            <path d="M9 16v4" />
+            <path d="M15 16v4" />
+            <circle cx="9" cy="10" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="10" r="1.2" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="text-end">
+          <p id="cpuLabel" class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-rose-300">الكمبيوتر</p>
+          <p id="cpuScore" class="font-arena text-2xl sm:text-4xl font-bold text-white mt-0.5">0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2D ILLUSTRATED BATTLE STAGE -->
+    <section id="arenaStage" class="relative rounded-3xl bg-[#0d1424] border border-slate-700/80 arena-grid overflow-hidden shadow-2xl p-4 sm:p-7">
+      <!-- Ambient Top Spotlight -->
+      <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-48 bg-cyan-400/10 blur-3xl rounded-full"></div>
+
+      <!-- Stage Header / Status -->
+      <div class="relative z-10 flex flex-col items-center text-center mb-4 sm:mb-6">
+        <span id="stageStatusPill" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-slate-800/90 text-cyan-300 border border-cyan-500/30 shadow">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span id="stageStatusText">اختر حجر أو ورقة أو مقص لبدء المواجهة!</span>
+        </span>
+      </div>
+
+      <!-- Fighters Grid: Player Hand vs VS vs Computer Hand -->
+      <div class="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-4 sm:gap-6 min-h-[220px] sm:min-h-[260px]">
+
+        <!-- PLAYER ILLUSTRATION SLOT -->
+        <div id="playerHandBox" class="flex flex-col items-center justify-center rounded-2xl bg-[#111a2e]/85 border border-cyan-500/20 p-4 sm:p-5 transition-all duration-300">
+          <span id="playerPickBadge" class="mb-2 px-3 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+            ؟
+          </span>
+          <div id="playerHandVisual" class="w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center">
+            <!-- SVG Hand Rendered Here -->
+          </div>
+          <span id="playerSlotCaption" class="mt-2 text-xs font-semibold text-slate-400">يد اللاعب</span>
+        </div>
+
+        <!-- CENTER VS / COUNTDOWN / CLASH EMBLEM -->
+        <div class="relative flex flex-col items-center justify-center py-1">
+          <div id="clashBurstEl" class="hidden absolute w-24 h-24 rounded-full border-4 border-amber-300 clash-ring pointer-events-none"></div>
+          <div id="vsBadge" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-400/20 to-rose-500/20 border border-amber-400/45 flex items-center justify-center shadow-xl">
+            <span id="vsCountdownText" class="font-arena text-2xl sm:text-3xl font-extrabold text-amber-300">VS</span>
+          </div>
+        </div>
+
+        <!-- COMPUTER ILLUSTRATION SLOT -->
+        <div id="cpuHandBox" class="flex flex-col items-center justify-center rounded-2xl bg-[#111a2e]/85 border border-rose-500/20 p-4 sm:p-5 transition-all duration-300">
+          <span id="cpuPickBadge" class="mb-2 px-3 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-400/30">
+            ؟
+          </span>
+          <div id="cpuHandVisual" class="w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center">
+            <!-- SVG Hand Rendered Here -->
+          </div>
+          <span id="cpuSlotCaption" class="mt-2 text-xs font-semibold text-slate-400">يد الكمبيوتر</span>
+        </div>
+
+      </div>
+
+      <!-- ROUND RESULT BANNER & QUICK ACTIONS -->
+      <div id="resultBannerArea" class="relative z-10 mt-5 pt-4 border-t border-slate-800/90 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-center sm:text-start">
+          <div id="resultHeadline" class="text-lg sm:text-2xl font-extrabold text-white">
+            جاهز للعب
+          </div>
+          <p id="resultSubtext" class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            اضغط على بطاقة بالأسفل أو استخدم الأزرار (1/R، 2/P، 3/S)
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="playAgainBtn" type="button" onclick="prepareNextRound()" class="hidden px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+            جولة جديدة
+          </button>
+          <button id="resetScoreBtn" type="button" onclick="resetMatch()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer">
+            تصفير النتائج
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHOICE CARDS SECTION (ROCK / PAPER / SCISSORS) -->
+    <section aria-label="Gesture Choices" class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <!-- CHOICE 1: ROCK -->
+      <button id="choice-rock" type="button" onclick="startRound('rock')" class="gesture-card group rounded-2xl bg-[#101726] hover:bg-[#152036] border border-slate-700/80 hover:border-amber-400/70 p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-start sm:text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center shrink-0">
+          <!-- Mini Rock SVG -->
+          <svg viewBox="0 0 120 120" class="w-full h-full">
+            <defs>
+              <linearGradient id="miniRock" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fbbf24"/>
+                <stop offset="55%" stop-color="#d97706"/>
+                <stop offset="100%" stop-color="#78350f"/>
+              </linearGradient>
+            </defs>
+            <path d="M28 74 C22 60 28 42 42 36 C47 26 62 24 72 30 C84 28 95 38 94 52 C98 62 92 78 78 84 L44 86 C34 86 30 80 28 74 Z" fill="url(#miniRock)" stroke="#fef3c7" stroke-width="2.5"/>
+            <path d="M44 48 H76 M42 58 H78 M44 68 H74" stroke="#451a03" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+          </svg>
+        </div>
+        <div class="flex-1 sm:flex-initial">
+          <div class="flex items-center justify-between sm:justify-center gap-2">
+            <span id="rockCardTitle" class="text-base sm:text-lg font-extrabold text-amber-300 group-hover:text-amber-200">حجر</span>
+            <kbd class="px-2 py-0.5 text-[11px] font-arena rounded-md bg-slate-800 text-slate-300 border border-slate-600">1 / R</kbd>
+          </div>
+          <p id="rockCardDesc" class="text-xs text-slate-400 mt-1">يحطم المقص</p>
+        </div>
+      </button>
+
+      <!-- CHOICE 2: PAPER -->
+      <button id="choice-paper" type="button" onclick="startRound('paper')" class="gesture-card group rounded-2xl bg-[#101726] hover:bg-[#152036] border border-slate-700/80 hover:border-cyan-400/70 p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-start sm:text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center shrink-0">
+          <!-- Mini Paper SVG -->
+          <svg viewBox="0 0 120 120" class="w-full h-full">
+            <defs>
+              <linearGradient id="miniPaper" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#67e8f9"/>
+                <stop offset="60%" stop-color="#06b6d4"/>
+                <stop offset="100%" stop-color="#0e7490"/>
+              </linearGradient>
+            </defs>
+            <rect x="34" y="22" width="13" height="44" rx="6.5" fill="url(#miniPaper)" stroke="#cffafe" stroke-width="2"/>
+            <rect x="49" y="18" width="13" height="48" rx="6.5" fill="url(#miniPaper)" stroke="#cffafe" stroke-width="2"/>
+            <rect x="64" y="21" width="13" height="45" rx="6.5" fill="url(#miniPaper)" stroke="#cffafe" stroke-width="2"/>
+            <rect x="79" y="28" width="12" height="38" rx="6" fill="url(#miniPaper)" stroke="#cffafe" stroke-width="2"/>
+            <path d="M24 62 C22 54 32 50 36 58 L42 66 L88 64 C94 64 96 74 90 82 C82 92 64 95 46 92 C32 90 25 76 24 62 Z" fill="url(#miniPaper)" stroke="#cffafe" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="flex-1 sm:flex-initial">
+          <div class="flex items-center justify-between sm:justify-center gap-2">
+            <span id="paperCardTitle" class="text-base sm:text-lg font-extrabold text-cyan-300 group-hover:text-cyan-200">ورقة</span>
+            <kbd class="px-2 py-0.5 text-[11px] font-arena rounded-md bg-slate-800 text-slate-300 border border-slate-600">2 / P</kbd>
+          </div>
+          <p id="paperCardDesc" class="text-xs text-slate-400 mt-1">تغطي الحجر</p>
+        </div>
+      </button>
+
+      <!-- CHOICE 3: SCISSORS -->
+      <button id="choice-scissors" type="button" onclick="startRound('scissors')" class="gesture-card group rounded-2xl bg-[#101726] hover:bg-[#152036] border border-slate-700/80 hover:border-rose-400/70 p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-3 text-start sm:text-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center shrink-0">
+          <!-- Mini Scissors SVG -->
+          <svg viewBox="0 0 120 120" class="w-full h-full">
+            <defs>
+              <linearGradient id="miniScissors" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fda4af"/>
+                <stop offset="60%" stop-color="#f43f5e"/>
+                <stop offset="100%" stop-color="#9f1239"/>
+              </linearGradient>
+            </defs>
+            <path d="M36 52 L88 26 C92 24 96 29 92 33 L54 58 Z" fill="url(#miniScissors)" stroke="#ffe4e6" stroke-width="2"/>
+            <path d="M36 62 L90 52 C95 51 96 58 91 60 L54 68 Z" fill="url(#miniScissors)" stroke="#ffe4e6" stroke-width="2"/>
+            <path d="M26 56 C24 48 34 45 40 52 L66 56 C72 57 72 72 64 76 L38 82 C28 84 24 72 26 56 Z" fill="url(#miniScissors)" stroke="#ffe4e6" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="flex-1 sm:flex-initial">
+          <div class="flex items-center justify-between sm:justify-center gap-2">
+            <span id="scissorsCardTitle" class="text-base sm:text-lg font-extrabold text-rose-300 group-hover:text-rose-200">مقص</span>
+            <kbd class="px-2 py-0.5 text-[11px] font-arena rounded-md bg-slate-800 text-slate-300 border border-slate-600">3 / S</kbd>
+          </div>
+          <p id="scissorsCardDesc" class="text-xs text-slate-400 mt-1">يقطع الورقة</p>
+        </div>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="w-full max-w-lg rounded-2xl bg-[#101726] border border-slate-700 shadow-2xl p-5 sm:p-6 relative">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <h2 id="rulesModalTitle" class="text-lg sm:text-xl font-extrabold text-amber-300">
+          قواعد اللعبة (Rules of the Game)
+        </h2>
+        <button type="button" onclick="closeRulesModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <ul id="rulesList" class="space-y-2.5 text-sm text-slate-200 leading-relaxed">
+        <li class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">1. اختر إحدى الحركات الثلاث: <strong>حجر (Rock)</strong> أو <strong>ورقة (Paper)</strong> أو <strong>مقص (Scissors)</strong>.</li>
+        <li class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">2. <strong>حجر يحطم المقص</strong> (Rock smashes Scissors) ← <strong>يفوز الحجر</strong>.</li>
+        <li class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">3. <strong>ورقة تغطي الحجر</strong> (Paper covers Rock) ← <strong>تفوز الورقة</strong>.</li>
+        <li class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">4. <strong>مقص يقطع الورقة</strong> (Scissors cuts Paper) ← <strong>يفوز المقص</strong>.</li>
+      </ul>
+
+      <div class="mt-5 flex justify-end">
+        <button id="closeRulesBtn" type="button" onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+          فهمت، هيا نلعب!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. WEB AUDIO SYNTHESIZER (Throw Ticks, Win Fanfare, Tie Tone, Lose Sound)
+       ========================================================================= */
+    class ArenaSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            this.ctx = new AudioContextClass();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playThrowTick(stepIndex = 0) {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = 160 + stepIndex * 35;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.65, now + 0.09);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      playWinFanfare() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const startTime = this.ctx.currentTime + idx * 0.09;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.18, startTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.36);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.38);
+        });
+      }
+
+      playTieTone() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const freqs = [392.0, 392.0]; // G4 double neutral pulse
+        freqs.forEach((freq, idx) => {
+          const startTime = this.ctx.currentTime + idx * 0.14;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.13, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.19);
+        });
+      }
+
+      playLoseSound() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const notes = [311.13, 277.18, 233.08]; // Eb4 -> Db4 -> Bb3
+        notes.forEach((freq, idx) => {
+          const startTime = this.ctx.currentTime + idx * 0.14;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(750, startTime);
+
+          gain.gain.setValueAtTime(0.14, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.28);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.3);
+        });
+      }
+    }
+
+    const soundEngine = new ArenaSoundEngine();
+
+    /* =========================================================================
+       2. CUSTOM 2D SVG GESTURE ILLUSTRATIONS (Rock, Paper, Scissors, Ready)
+       ========================================================================= */
+    function renderGestureSVG(gesture, { mirror = false } = {}) {
+      const flipTransform = mirror ? 'transform="translate(200, 0) scale(-1, 1)"' : '';
+
+      if (gesture === 'ready') {
+        return `
+        <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="readyGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#cbd5e1"/>
+              <stop offset="55%" stop-color="#64748b"/>
+              <stop offset="100%" stop-color="#334155"/>
+            </linearGradient>
+          </defs>
+          <g ${flipTransform}>
+            <ellipse cx="102" cy="176" rx="48" ry="10" fill="#020617" opacity="0.55"/>
+            <!-- Ready Clenched Fist -->
+            <rect x="60" y="72" width="20" height="58" rx="10" fill="url(#readyGrad)" stroke="#e2e8f0" stroke-width="3"/>
+            <rect x="82" y="66" width="20" height="64" rx="10" fill="url(#readyGrad)" stroke="#e2e8f0" stroke-width="3"/>
+            <rect x="104" y="70" width="20" height="60" rx="10" fill="url(#readyGrad)" stroke="#e2e8f0" stroke-width="3"/>
+            <rect x="125" y="78" width="18" height="50" rx="9" fill="url(#readyGrad)" stroke="#e2e8f0" stroke-width="3"/>
+            <path d="M50 112 C48 96 64 90 74 100 L136 102 C146 102 150 118 142 132 C132 148 98 154 70 148 C54 144 52 128 50 112 Z" fill="url(#readyGrad)" stroke="#f8fafc" stroke-width="3"/>
+          </g>
+        </svg>`;
+      }
+
+      if (gesture === 'rock') {
+        return `
+        <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="rockAura" cx="50%" cy="52%" r="50%">
+              <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="rockBody" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="45%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#78350f"/>
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="105" r="82" fill="url(#rockAura)"/>
+          <g ${flipTransform}>
+            <ellipse cx="100" cy="176" rx="54" ry="10" fill="#020617" opacity="0.6"/>
+            <!-- Heavy Power Fist (Rock) -->
+            <rect x="58" y="64" width="21" height="52" rx="10.5" fill="url(#rockBody)" stroke="#fef3c7" stroke-width="3"/>
+            <rect x="81" y="58" width="21" height="58" rx="10.5" fill="url(#rockBody)" stroke="#fef3c7" stroke-width="3"/>
+            <rect x="104" y="62" width="21" height="54" rx="10.5" fill="url(#rockBody)" stroke="#fef3c7" stroke-width="3"/>
+            <rect x="126" y="70" width="19" height="46" rx="9.5" fill="url(#rockBody)" stroke="#fef3c7" stroke-width="3"/>
+            <!-- Main Fist Body -->
+            <path d="M46 104 C44 86 60 80 72 90 L138 92 C150 92 154 112 144 130 C132 148 96 154 68 148 C50 144 48 122 46 104 Z" fill="url(#rockBody)" stroke="#fef9c3" stroke-width="3.2"/>
+            <!-- Knuckle & Stone Details -->
+            <path d="M66 112 H128 M68 125 H124" stroke="#451a03" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
+            <polygon points="82,96 94,104 84,112" fill="#fef08a" opacity="0.35"/>
+          </g>
+        </svg>`;
+      }
+
+      if (gesture === 'paper') {
+        return `
+        <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="paperAura" cx="50%" cy="52%" r="50%">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="paperBody" x1="15%" y1="5%" x2="85%" y2="95%">
+              <stop offset="0%" stop-color="#cffafe"/>
+              <stop offset="50%" stop-color="#22d3ee"/>
+              <stop offset="100%" stop-color="#0e7490"/>
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="105" r="82" fill="url(#paperAura)"/>
+          <g ${flipTransform}>
+            <ellipse cx="102" cy="178" rx="52" ry="10" fill="#020617" opacity="0.6"/>
+            <!-- Extended Fingers (Paper) -->
+            <rect x="54" y="34" width="18" height="72" rx="9" fill="url(#paperBody)" stroke="#ecfeff" stroke-width="2.8"/>
+            <rect x="76" y="24" width="19" height="82" rx="9.5" fill="url(#paperBody)" stroke="#ecfeff" stroke-width="2.8"/>
+            <rect x="99" y="28" width="19" height="78" rx="9.5" fill="url(#paperBody)" stroke="#ecfeff" stroke-width="2.8"/>
+            <rect x="122" y="40" width="18" height="66" rx="9" fill="url(#paperBody)" stroke="#ecfeff" stroke-width="2.8"/>
+            <!-- Side Thumb -->
+            <path d="M52 104 L28 84 C23 80 29 72 35 76 L58 94 Z" fill="url(#paperBody)" stroke="#ecfeff" stroke-width="2.8"/>
+            <!-- Open Palm -->
+            <path d="M48 96 C48 88 144 88 146 98 L142 134 C140 148 118 156 96 156 C74 156 54 148 50 132 Z" fill="url(#paperBody)" stroke="#f0f9ff" stroke-width="3.2"/>
+            <!-- Palm Lines -->
+            <path d="M68 112 Q96 124 126 112 M74 128 Q98 138 120 128" stroke="#164e63" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.55"/>
+          </g>
+        </svg>`;
+      }
+
+      // SCISSORS
+      return `
+      <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="scissorsAura" cx="50%" cy="52%" r="50%">
+            <stop offset="0%" stop-color="#fb7185" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="scissorsBody" x1="10%" y1="15%" x2="90%" y2="85%">
+            <stop offset="0%" stop-color="#ffe4e6"/>
+            <stop offset="50%" stop-color="#fb7185"/>
+            <stop offset="100%" stop-color="#9f1239"/>
+          </linearGradient>
+          <linearGradient id="bladeMetal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="100%" stop-color="#cbd5e1"/>
+          </linearGradient>
+        </defs>
+        <circle cx="100" cy="105" r="82" fill="url(#scissorsAura)"/>
+        <g ${flipTransform}>
+          <ellipse cx="96" cy="176" rx="50" ry="10" fill="#020617" opacity="0.6"/>
+          <!-- Upper Extended Finger -->
+          <path d="M72 86 L146 44 C153 40 159 49 152 55 L86 102 Z" fill="url(#scissorsBody)" stroke="#fff1f2" stroke-width="2.8"/>
+          <!-- Lower Extended Finger -->
+          <path d="M76 100 L154 82 C162 80 164 91 156 95 L84 116 Z" fill="url(#scissorsBody)" stroke="#fff1f2" stroke-width="2.8"/>
+          <!-- Metallic Cutting Gleam Lines -->
+          <line x1="88" y1="84" x2="144" y2="52" stroke="url(#bladeMetal)" stroke-width="2" opacity="0.8"/>
+          <line x1="90" y1="104" x2="150" y2="90" stroke="url(#bladeMetal)" stroke-width="2" opacity="0.8"/>
+          <!-- Curled Lower Fingers & Palm -->
+          <path d="M44 96 C40 78 58 72 72 82 L106 96 C118 102 116 128 102 138 L62 148 C46 150 42 126 44 96 Z" fill="url(#scissorsBody)" stroke="#fff1f2" stroke-width="3.2"/>
+          <path d="M58 118 H94 M60 131 H90" stroke="#4c0519" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+        </g>
+      </svg>`;
+    }
+
+    /* =========================================================================
+       3. LOCALIZATION DICTIONARY (Arabic Default + Full English Toggle)
+       ========================================================================= */
+    const i18n = {
+      ar: {
+        dir: 'rtl',
+        lang: 'ar',
+        title: 'حلبة حجر ورقة مقص',
+        subtitle: 'Rock, Paper, Scissors Arena',
+        endless: 'مفتوح',
+        bo5: 'من 5',
+        rulesBtn: 'القواعد',
+        langToggleBtn: 'English',
+        playerLabel: 'أنت (اللاعب)',
+        cpuLabel: 'الكمبيوتر',
+        roundPrefix: 'الجولة',
+        tiesLabel: 'التعادلات',
+        playedLabel: 'المكتملة',
+        bo5Badge: 'أول من يصل إلى 3 نقاط يفوز!',
+        statusReady: 'اختر حجر أو ورقة أو مقص لبدء المواجهة!',
+        statusThrowing: 'استعد... جاري تنفيذ الحركة!',
+        statusFinished: 'انتهت الجولة!',
+        playerCaption: 'يد اللاعب',
+        cpuCaption: 'يد الكمبيوتر',
+        readyHeadline: 'جاهز للعب',
+        readySubtext: 'اضغط على بطاقة بالأسفل أو استخدم الأزرار (1/R، 2/P، 3/S)',
+        playAgain: 'جولة جديدة',
+        resetScore: 'تصفير النتائج',
+        rock: 'حجر',
+        paper: 'ورقة',
+        scissors: 'مقص',
+        rockDesc: 'يحطم المقص',
+        paperDesc: 'تغطي الحجر',
+        scissorsDesc: 'يقطع الورقة',
+        winMsg: 'مبروك! لقد فزت!',
+        loseMsg: 'للأسف! لقد خسرت.',
+        tieMsg: 'تعادل!',
+        matchWin: 'بطل الحلبة! لقد فزت بالمباراة (3 نقاط)!',
+        matchLose: 'انتهت المباراة! الكمبيوتر وصل إلى 3 نقاط أولاً.',
+        detailWin: (p, c) => `${p} يتفوق على ${c}!`,
+        detailLose: (p, c) => `${c} يتفوق على ${p}!`,
+        detailTie: (g) => `كلاكما اختار ${g}.`,
+        rulesModalTitle: 'قواعد اللعبة (Rules of the Game)',
+        rulesItems: [
+          '1. اختر إحدى الحركات الثلاث: <strong>حجر (Rock)</strong> أو <strong>ورقة (Paper)</strong> أو <strong>مقص (Scissors)</strong>.',
+          '2. <strong>حجر يحطم المقص</strong> (Rock smashes Scissors) ← <strong>يفوز الحجر</strong>.',
+          '3. <strong>ورقة تغطي الحجر</strong> (Paper covers Rock) ← <strong>تفوز الورقة</strong>.',
+          '4. <strong>مقص يقطع الورقة</strong> (Scissors cuts Paper) ← <strong>يفوز المقص</strong>.'
+        ],
+        closeRulesBtn: 'فهمت، هيا نلعب!'
+      },
+      en: {
+        dir: 'ltr',
+        lang: 'en',
+        title: 'Rock, Paper, Scissors Arena',
+        subtitle: 'Interactive 2D Battle Edition',
+        endless: 'Endless',
+        bo5: 'Best of 5',
+        rulesBtn: 'Rules',
+        langToggleBtn: 'العربية',
+        playerLabel: 'You (Player)',
+        cpuLabel: 'Computer',
+        roundPrefix: 'Round',
+        tiesLabel: 'Ties',
+        playedLabel: 'Played',
+        bo5Badge: 'First to 3 points wins the match!',
+        statusReady: 'Choose Rock, Paper, or Scissors to start the round!',
+        statusThrowing: 'Get ready... throwing gestures!',
+        statusFinished: 'Round complete!',
+        playerCaption: 'Player Hand',
+        cpuCaption: 'Computer Hand',
+        readyHeadline: 'Ready to Battle',
+        readySubtext: 'Click a gesture card below or press keys (1/R, 2/P, 3/S)',
+        playAgain: 'Play Again',
+        resetScore: 'Reset Score',
+        rock: 'Rock',
+        paper: 'Paper',
+        scissors: 'Scissors',
+        rockDesc: 'Smashes Scissors',
+        paperDesc: 'Covers Rock',
+        scissorsDesc: 'Cuts Paper',
+        winMsg: 'Congratulations! You win!',
+        loseMsg: 'Sorry! You lose.',
+        tieMsg: "It's a tie!",
+        matchWin: 'Arena Champion! You won the Best-of-5 match!',
+        matchLose: 'Match Over! Computer reached 3 points first.',
+        detailWin: (p, c) => `${p} beats ${c}!`,
+        detailLose: (p, c) => `${c} beats ${p}!`,
+        detailTie: (g) => `Both of you chose ${g}.`,
+        rulesModalTitle: 'Rules of the Game',
+        rulesItems: [
+          '1. You choose either <strong>Rock</strong>, <strong>Paper</strong>, or <strong>Scissors</strong>.',
+          '2. <strong>Rock smashes Scissors</strong> → <strong>Rock Wins</strong>.',
+          '3. <strong>Paper covers Rock</strong> → <strong>Paper Wins</strong>.',
+          '4. <strong>Scissors cuts Paper</strong> → <strong>Scissors Wins</strong>.'
+        ],
+        closeRulesBtn: 'Got It, Let’s Play!'
+      }
+    };
+
+    /* =========================================================================
+       4. GAME STATE & CORE ENGINE
+       ========================================================================= */
+    const GESTURES = ['rock', 'paper', 'scissors'];
+
+    const state = {
+      lang: 'ar',
+      mode: 'endless', // 'endless' | 'bo5'
+      playerScore: 0,
+      cpuScore: 0,
+      ties: 0,
+      roundsPlayed: 0,
+      isAnimating: false,
+      roundCompleted: false,
+      matchOver: false,
+      lastPlayerChoice: null,
+      lastCpuChoice: null,
+      lastOutcome: null // 'win' | 'lose' | 'tie' | null
+    };
+
+    function getWinner(playerChoice, cpuChoice) {
+      if (playerChoice === cpuChoice) return 'tie';
+      if (
+        (playerChoice === 'rock' && cpuChoice === 'scissors') ||
+        (playerChoice === 'paper' && cpuChoice === 'rock') ||
+        (playerChoice === 'scissors' && cpuChoice === 'paper')
+      ) {
+        return 'win';
+      }
+      return 'lose';
+    }
+
+    function applyLocalization() {
+      const t = i18n[state.lang];
+      document.documentElement.lang = t.lang;
+      document.documentElement.dir = t.dir;
+
+      document.getElementById('gameTitle').textContent = t.title;
+      document.getElementById('gameSubtitle').textContent = t.subtitle;
+      document.getElementById('modeEndlessBtn').textContent = t.endless;
+      document.getElementById('modeBo5Btn').textContent = t.bo5;
+      document.getElementById('rulesBtnText').textContent = t.rulesBtn;
+      document.getElementById('langBtn').textContent = t.langToggleBtn;
+      document.getElementById('playerLabel').textContent = t.playerLabel;
+      document.getElementById('cpuLabel').textContent = t.cpuLabel;
+      document.getElementById('tiesLabel').textContent = t.tiesLabel;
+      document.getElementById('playedLabel').textContent = t.playedLabel;
+      document.getElementById('seriesTargetBadge').textContent = t.bo5Badge;
+      document.getElementById('playerSlotCaption').textContent = t.playerCaption;
+      document.getElementById('cpuSlotCaption').textContent = t.cpuCaption;
+      document.getElementById('playAgainBtn').textContent = t.playAgain;
+      document.getElementById('resetScoreBtn').textContent = t.resetScore;
+
+      document.getElementById('rockCardTitle').textContent = t.rock;
+      document.getElementById('paperCardTitle').textContent = t.paper;
+      document.getElementById('scissorsCardTitle').textContent = t.scissors;
+      document.getElementById('rockCardDesc').textContent = t.rockDesc;
+      document.getElementById('paperCardDesc').textContent = t.paperDesc;
+      document.getElementById('scissorsCardDesc').textContent = t.scissorsDesc;
+
+      document.getElementById('rulesModalTitle').textContent = t.rulesModalTitle;
+      document.getElementById('rulesList').innerHTML = t.rulesItems
+        .map(item => `<li class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">${item}</li>`)
+        .join('');
+      document.getElementById('closeRulesBtn').textContent = t.closeRulesBtn;
+
+      updateHudAndMessages();
+    }
+
+    function updateHudAndMessages() {
+      const t = i18n[state.lang];
+      const currentRoundNum = state.matchOver ? state.roundsPlayed : state.roundsPlayed + 1;
+
+      document.getElementById('playerScore').textContent = state.playerScore;
+      document.getElementById('cpuScore').textContent = state.cpuScore;
+      document.getElementById('tiesCount').textContent = state.ties;
+      document.getElementById('roundsCount').textContent = state.roundsPlayed;
+      document.getElementById('roundLabel').textContent = `${t.roundPrefix} ${currentRoundNum}`;
+
+      const bo5Badge = document.getElementById('seriesTargetBadge');
+      if (state.mode === 'bo5') {
+        bo5Badge.classList.remove('hidden');
+      } else {
+        bo5Badge.classList.add('hidden');
+      }
+
+      if (state.isAnimating) {
+        document.getElementById('stageStatusText').textContent = t.statusThrowing;
+        return;
+      }
+
+      if (!state.roundCompleted) {
+        document.getElementById('stageStatusText').textContent = t.statusReady;
+        document.getElementById('resultHeadline').textContent = t.readyHeadline;
+        document.getElementById('resultSubtext').textContent = t.readySubtext;
+        document.getElementById('resultHeadline').className = 'text-lg sm:text-2xl font-extrabold text-white';
+        return;
+      }
+
+      const pName = t[state.lastPlayerChoice];
+      const cName = t[state.lastCpuChoice];
+      const headlineEl = document.getElementById('resultHeadline');
+      const subtextEl = document.getElementById('resultSubtext');
+
+      document.getElementById('stageStatusText').textContent = t.statusFinished;
+
+      if (state.matchOver) {
+        if (state.playerScore >= 3) {
+          headlineEl.textContent = t.matchWin;
+          headlineEl.className = 'text-lg sm:text-2xl font-extrabold text-emerald-300';
+        } else {
+          headlineEl.textContent = t.matchLose;
+          headlineEl.className = 'text-lg sm:text-2xl font-extrabold text-rose-400';
+        }
+        subtextEl.textContent = t.detailWin(pName, cName) || t.detailLose(pName, cName);
+        return;
+      }
+
+      if (state.lastOutcome === 'win') {
+        headlineEl.textContent = t.winMsg;
+        headlineEl.className = 'text-lg sm:text-2xl font-extrabold text-emerald-300';
+        subtextEl.textContent = t.detailWin(pName, cName);
+      } else if (state.lastOutcome === 'lose') {
+        headlineEl.textContent = t.loseMsg;
+        headlineEl.className = 'text-lg sm:text-2xl font-extrabold text-rose-400';
+        subtextEl.textContent = t.detailLose(pName, cName);
+      } else {
+        headlineEl.textContent = t.tieMsg;
+        headlineEl.className = 'text-lg sm:text-2xl font-extrabold text-amber-300';
+        subtextEl.textContent = t.detailTie(pName);
+      }
+    }
+
+    function setChoiceButtonsDisabled(disabled) {
+      ['choice-rock', 'choice-paper', 'choice-scissors'].forEach(id => {
+        document.getElementById(id).disabled = disabled;
+      });
+    }
+
+    function clearHandHighlights() {
+      const playerBox = document.getElementById('playerHandBox');
+      const cpuBox = document.getElementById('cpuHandBox');
+      const playerVisual = document.getElementById('playerHandVisual');
+      const cpuVisual = document.getElementById('cpuHandVisual');
+
+      playerBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-[#111a2e]/85 border border-cyan-500/20 p-4 sm:p-5 transition-all duration-300';
+      cpuBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-[#111a2e]/85 border border-rose-500/20 p-4 sm:p-5 transition-all duration-300';
+      playerVisual.classList.remove('winner-glow', 'loser-dim', 'animate-reveal');
+      cpuVisual.classList.remove('winner-glow', 'loser-dim', 'animate-reveal');
+    }
+
+    function resetStageHandsToReady() {
+      clearHandHighlights();
+      const playerVisual = document.getElementById('playerHandVisual');
+      const cpuVisual = document.getElementById('cpuHandVisual');
+
+      playerVisual.innerHTML = renderGestureSVG('ready', { mirror: false });
+      cpuVisual.innerHTML = renderGestureSVG('ready', { mirror: true });
+
+      document.getElementById('playerPickBadge').textContent = '؟';
+      document.getElementById('cpuPickBadge').textContent = '؟';
+      document.getElementById('vsCountdownText').textContent = 'VS';
+      document.getElementById('playAgainBtn').classList.add('hidden');
+    }
+
+    function startRound(playerChoice) {
+      if (state.isAnimating) return;
+
+      // If previous match in Best-of-5 ended, reset automatically before starting a new round
+      if (state.matchOver) {
+        state.playerScore = 0;
+        state.cpuScore = 0;
+        state.ties = 0;
+        state.roundsPlayed = 0;
+        state.matchOver = false;
+      }
+
+      state.isAnimating = true;
+      state.roundCompleted = false;
+      setChoiceButtonsDisabled(true);
+      clearHandHighlights();
+
+      const t = i18n[state.lang];
+      const playerVisual = document.getElementById('playerHandVisual');
+      const cpuVisual = document.getElementById('cpuHandVisual');
+      const vsText = document.getElementById('vsCountdownText');
+
+      playerVisual.innerHTML = renderGestureSVG('ready', { mirror: false });
+      cpuVisual.innerHTML = renderGestureSVG('ready', { mirror: true });
+      playerVisual.classList.add('animate-pump-left');
+      cpuVisual.classList.add('animate-pump-right');
+
+      document.getElementById('playerPickBadge').textContent = '...';
+      document.getElementById('cpuPickBadge').textContent = '...';
+      document.getElementById('playAgainBtn').classList.add('hidden');
+      document.getElementById('stageStatusText').textContent = t.statusThrowing;
+
+      const countdownSteps = ['3', '2', '1'];
+      countdownSteps.forEach((label, idx) => {
+        setTimeout(() => {
+          vsText.textContent = label;
+          soundEngine.playThrowTick(idx);
+        }, idx * 320);
+      });
+
+      // Reveal gestures after 3-2-1 pump sequence (~1020ms)
+      setTimeout(() => {
+        playerVisual.classList.remove('animate-pump-left');
+        cpuVisual.classList.remove('animate-pump-right');
+
+        const cpuChoice = GESTURES[Math.floor(Math.random() * GESTURES.length)];
+        const outcome = getWinner(playerChoice, cpuChoice);
+
+        state.lastPlayerChoice = playerChoice;
+        state.lastCpuChoice = cpuChoice;
+        state.lastOutcome = outcome;
+        state.roundsPlayed += 1;
+
+        if (outcome === 'win') {
+          state.playerScore += 1;
+          soundEngine.playWinFanfare();
+        } else if (outcome === 'lose') {
+          state.cpuScore += 1;
+          soundEngine.playLoseSound();
+        } else {
+          state.ties += 1;
+          soundEngine.playTieTone();
+        }
+
+        if (state.mode === 'bo5' && (state.playerScore >= 3 || state.cpuScore >= 3)) {
+          state.matchOver = true;
+        }
+
+        playerVisual.innerHTML = renderGestureSVG(playerChoice, { mirror: false });
+        cpuVisual.innerHTML = renderGestureSVG(cpuChoice, { mirror: true });
+        playerVisual.classList.add('animate-reveal');
+        cpuVisual.classList.add('animate-reveal');
+
+        document.getElementById('playerPickBadge').textContent = t[playerChoice];
+        document.getElementById('cpuPickBadge').textContent = t[cpuChoice];
+        vsText.textContent = 'VS';
+
+        // Trigger clash burst ring
+        const burst = document.getElementById('clashBurstEl');
+        burst.classList.remove('hidden');
+        burst.classList.remove('clash-ring');
+        void burst.offsetWidth;
+        burst.classList.add('clash-ring');
+
+        // Highlight winning / losing hands
+        const playerBox = document.getElementById('playerHandBox');
+        const cpuBox = document.getElementById('cpuHandBox');
+
+        if (outcome === 'win') {
+          playerVisual.classList.add('winner-glow');
+          cpuVisual.classList.add('loser-dim');
+          playerBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-emerald-950/35 border-2 border-emerald-400/70 p-4 sm:p-5 transition-all duration-300';
+        } else if (outcome === 'lose') {
+          cpuVisual.classList.add('winner-glow');
+          playerVisual.classList.add('loser-dim');
+          cpuBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-rose-950/35 border-2 border-rose-400/70 p-4 sm:p-5 transition-all duration-300';
+        } else {
+          playerBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-amber-950/25 border-2 border-amber-400/60 p-4 sm:p-5 transition-all duration-300';
+          cpuBox.className = 'flex flex-col items-center justify-center rounded-2xl bg-amber-950/25 border-2 border-amber-400/60 p-4 sm:p-5 transition-all duration-300';
+        }
+
+        state.isAnimating = false;
+        state.roundCompleted = true;
+        setChoiceButtonsDisabled(false);
+        document.getElementById('playAgainBtn').classList.remove('hidden');
+        updateHudAndMessages();
+      }, 1020);
+    }
+
+    function prepareNextRound() {
+      if (state.isAnimating) return;
+      soundEngine.playThrowTick(0);
+      if (state.matchOver) {
+        resetMatch();
+        return;
+      }
+      state.roundCompleted = false;
+      resetStageHandsToReady();
+      updateHudAndMessages();
+    }
+
+    function resetMatch() {
+      if (state.isAnimating) return;
+      soundEngine.playThrowTick(1);
+      state.playerScore = 0;
+      state.cpuScore = 0;
+      state.ties = 0;
+      state.roundsPlayed = 0;
+      state.roundCompleted = false;
+      state.matchOver = false;
+      state.lastPlayerChoice = null;
+      state.lastCpuChoice = null;
+      state.lastOutcome = null;
+      resetStageHandsToReady();
+      updateHudAndMessages();
+    }
+
+    function setGameMode(newMode) {
+      if (state.isAnimating || state.mode === newMode) return;
+      state.mode = newMode;
+
+      const endlessBtn = document.getElementById('modeEndlessBtn');
+      const bo5Btn = document.getElementById('modeBo5Btn');
+
+      if (newMode === 'endless') {
+        endlessBtn.className = 'px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 transition cursor-pointer';
+        bo5Btn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition cursor-pointer';
+      } else {
+        bo5Btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/40 transition cursor-pointer';
+        endlessBtn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition cursor-pointer';
+      }
+
+      resetMatch();
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      applyLocalization();
+    }
+
+    function toggleSound() {
+      const muted = soundEngine.toggleMute();
+      document.getElementById('soundOnSvg').classList.toggle('hidden', muted);
+      document.getElementById('soundOffSvg').classList.toggle('hidden', !muted);
+      if (!muted) {
+        soundEngine.playThrowTick(2);
+      }
+    }
+
+    function openRulesModal() {
+      soundEngine.playThrowTick(1);
+      document.getElementById('rulesModal').classList.remove('hidden');
+    }
+
+    function closeRulesModal() {
+      document.getElementById('rulesModal').classList.add('hidden');
+    }
+
+    /* =========================================================================
+       5. KEYBOARD SHORTCUTS (1/R = Rock, 2/P = Paper, 3/S = Scissors, Esc)
+       ========================================================================= */
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeRulesModal();
+        return;
+      }
+
+      const rulesOpen = !document.getElementById('rulesModal').classList.contains('hidden');
+      if (rulesOpen || state.isAnimating) return;
+
+      const key = event.key.toLowerCase();
+      if (key === '1' || key === 'r') {
+        startRound('rock');
+      } else if (key === '2' || key === 'p') {
+        startRound('paper');
+      } else if (key === '3' || key === 's') {
+        startRound('scissors');
+      }
+    });
+
+    // Initialize Arena on Load
+    resetStageHandsToReady();
+    applyLocalization();
+  </script>
+</body>
+</html>
